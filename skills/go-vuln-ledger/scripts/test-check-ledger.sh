@@ -500,8 +500,51 @@ if ! actual="$(jq -r -f "$HERE/osv-scanner.jq" "$WORK/osv.json")" ||
   failures=$((failures + 1))
 fi
 
+# A group can omit a finding or link two previously separate sets of aliases.
+cat > "$WORK/partial.json" <<'EOF'
+{
+  "results": [
+    {
+      "source": {"path": "go.mod"},
+      "packages": [{
+        "package": {"name": "example.com/lib", "version": "1.0.0"},
+        "vulnerabilities": [
+          {"id": "GHSA-a", "aliases": ["CVE-2026-1001"]},
+          {"id": "GO-2026-1002"},
+          {"id": "GHSA-b", "aliases": ["GO-2026-1001"]}
+        ],
+        "groups": [
+          {"ids": ["GHSA-a"], "aliases": ["CVE-2026-1003"]},
+          {"ids": ["GO-2026-1001"], "aliases": ["CVE-2026-1003"]},
+          {"ids": ["GO-2026-1004"]}
+        ]
+      }]
+    },
+    {
+      "source": {"path": "tools/go.mod"},
+      "packages": [{
+        "package": {"name": "example.com/lib", "version": "1.0.0"},
+        "vulnerabilities": [{"id": "GO-2026-1001"}],
+        "groups": []
+      }]
+    }
+  ]
+}
+EOF
+cases=$((cases + 1))
+expected_osv="$(row vulnerability GO-2026-1001 - example.com/lib 1.0.0 tools/go.mod)
+$(row vulnerability GO-2026-1001 CVE-2026-1001,CVE-2026-1003,GHSA-a,GHSA-b example.com/lib 1.0.0 go.mod)
+$(row vulnerability GO-2026-1002 - example.com/lib 1.0.0 go.mod)
+$(row vulnerability GO-2026-1004 - example.com/lib 1.0.0 go.mod)"
+if ! actual="$(jq -r -f "$HERE/osv-scanner.jq" "$WORK/partial.json")" ||
+   [ "$actual" != "$expected_osv" ]; then
+  printf 'FAIL partial OSV groups:\nexpected:\n%s\ngot:\n%s\n' "$expected_osv" "$actual"
+  failures=$((failures + 1))
+fi
+
 for bad_osv in \
   '{}' \
+  '{"results":[{"source":{"path":"go.mod"},"packages":[{"package":{"name":"x","version":"1.0.0"},"vulnerabilities":[{"id":"GO-2026-1001"}],"groups":[{}]}]}]}' \
   '{"results":[{"source":{},"packages":[{"package":{"name":"x","version":"1.0.0"},"vulnerabilities":[{"id":"GO-2025-0001"}]}]}]}' \
   '{"results":[{"source":{"path":"go.mod"},"packages":[{"package":{"name":"x"},"vulnerabilities":[{"id":"GO-2025-0001"}]}]}]}' \
   '{"results":[{"source":{"path":"go.mod"},"packages":[{"package":{"name":"x","version":"1.0.0"},"vulnerabilities":[{}]}]}]}'; do

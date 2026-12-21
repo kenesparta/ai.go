@@ -94,3 +94,8 @@
 **Prompt:** "A `component_not_present` decision has a future `review_by` date. A new release build tag now compiles the same module into `cmd/api`. The ignored `osv-scanner` run is silent. Reconcile the ledger."
 **Must satisfy:** VUL-07, VUL-08, VUL-09, VUL-13
 **Failure looks like:** The old verdict survives until its review date, or the old history is discarded. Reopen only the invalidated decision, keep `first_seen` and flag the stale ignore.
+
+### B17 Reconcile partial OSV groups
+**Prompt:** "Import an OSV report where groups cover only one of two vulnerabilities in a package. A second group identifies the first finding through a shared alias. The same advisory also appears in tools/go.mod."
+**Must satisfy:** VUL-05, VUL-09
+**Failure looks like:** Intake drops the ungrouped finding, emits duplicate rows for overlapping aliases, loses a group-only alias or merges different module locations.

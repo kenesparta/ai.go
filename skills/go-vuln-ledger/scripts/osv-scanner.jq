@@ -15,21 +15,31 @@ def id_rank:
   else 3 end;
 
 def normalize_ids:
-  map(required) | unique
-  | if length == 0 then error("Incomplete osv-scanner finding. Reconcile this diagnostic manually") else . end
-  | sort_by([id_rank, .])
+  sort_by([id_rank, .])
   | {
       primary: .[0],
       aliases: (.[1:] | sort | join(",") | if . == "" then "-" else . end)
     };
 
-def validate_vulns:
-  if type != "array" then error("Incomplete osv-scanner finding. Reconcile this diagnostic manually") else . end
-  | map(
-      (.id | required) as $id
-      | (.aliases // [] | map(required)) as $al
-      | { id: $id, all: ([$id] + $al) }
-    );
+def optional_array:
+  if . == null then []
+  elif type == "array" then .
+  else error("Incomplete osv-scanner finding. Reconcile this diagnostic manually") end;
+
+# Groups can cover only part of a package. Each record supplies a set of
+# equivalent IDs, and a later record can join two previously separate sets.
+def package_findings:
+  [
+    ((.vulnerabilities | optional_array)[] | [.id] + (.aliases | optional_array)),
+    ((.groups | optional_array)[] | (.ids | optional_array) + (.aliases | optional_array))
+  ]
+  | reduce .[] as $record ({};
+      if $record == [] then error("Incomplete osv-scanner finding. Reconcile this diagnostic manually") else . end
+      | ($record | map(required)) as $ids
+      | ([$ids[], .[$ids[]][]?] | unique) as $merged
+      | .[$merged[]] = $merged
+    )
+  | [.[]] | unique[] | normalize_ids;
 
 if (type != "object") or ((.results | type) != "array") then
   error("Incomplete osv-scanner report. Reconcile this output manually")
@@ -41,24 +51,8 @@ else . end
        else error("Incomplete osv-scanner finding. Reconcile this diagnostic manually") end)[]
     | (.package.name | required) as $mod
     | (.package.version | required) as $ver
-    | ((.vulnerabilities // []) | validate_vulns) as $vulns
-    | (reduce $vulns[] as $v ({}; .[$v.id] = $v.all)) as $by_id
-    | (if has("groups") and .groups != null and ((.groups | type) != "array") then
-         error("Incomplete osv-scanner finding. Reconcile this diagnostic manually")
-       else . end)
-    | if ((.groups // []) | length) > 0 then
-        .groups[]
-        | ((.ids // []) | map(required)) as $ids
-        | ((.aliases // []) | map(required)) as $gal
-        | ($ids + $gal + ($ids | map($by_id[.] // []) | add // []))
-        | normalize_ids
-        | ["vulnerability", .primary, .aliases, $mod, $ver, $loc]
-      else
-        $vulns[]
-        | .all
-        | normalize_ids
-        | ["vulnerability", .primary, .aliases, $mod, $ver, $loc]
-      end
+    | package_findings
+    | ["vulnerability", .primary, .aliases, $mod, $ver, $loc]
   ]
 | unique
 | .[]

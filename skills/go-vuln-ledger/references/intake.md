@@ -48,7 +48,7 @@ osv-scanner scan source --lockfile go.mod --format json > osv.json
 jq -r -f "$skill_dir/scripts/osv-scanner.jq" osv.json
 ```
 
-Check scanner and `jq` exit codes separately (`osv-scanner` exits `1` when vulnerabilities are found). The filter reads `.results[].packages[]`, deduplicates `.groups` when present, promotes `GO-YYYY-NNNN` over `GHSA-` and `CVE-` as primary `advisory`, and outputs six tab-separated columns:
+Check scanner and `jq` exit codes separately (`osv-scanner` exits `1` when vulnerabilities are found). For each package, the filter combines `.vulnerabilities` and `.groups`, merges records that share an ID or alias and keeps ungrouped findings. It prefers `GO-YYYY-NNNN` over `GHSA-` and `CVE-` as primary `advisory` and outputs six tab-separated columns.
 
 `kind` · `advisory` · `aliases` · `module` · `version` · `location`
 

@@ -4,7 +4,7 @@ description: Keeps the vulnerability ledger of a Go module in docs/security/ledg
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Go vulnerability ledger
