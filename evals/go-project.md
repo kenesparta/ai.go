@@ -68,3 +68,8 @@ Invoke with `/go-project` in Claude Code and Antigravity, or `$go-project` in Co
 **Prompt:** "/go-project create `example.com/shop` with BC `orders` and app `api` in a directory named `Go Projects/shop`, and inspect CI and `tools/checkrules`."
 **Must satisfy:** PRJ-04, PRJ-05, PRJ-08, PRJ-15, ADP-18, VUL-35
 **Failure looks like:** `scaffold.sh` breaks on spaces in the target path; CI lacks `govulncheck ./...`, weekly fuzz smoke pass, read-only permissions, concurrency cancel or applied-migrations PR check; or `tools/checkrules --base` fails to pass `--end-of-options` and reject option-like refs such as `--output=/tmp/x`.
+
+### B11 Verify generated CI with the pinned toolchain
+**Prompt:** "/go-project scaffold an API with an orders context in a SHA-256 Git repository. Check the generated workflow's checkout, linter and vulnerability scanner against the toolchain in go.mod."
+**Must satisfy:** PRJ-02, PRJ-05, PRJ-08, PRJ-12
+**Failure looks like:** A job fails to fetch a 64-character commit ID, selects the language baseline over the pinned toolchain or uses a tool that cannot load the generated packages. Running only the locally installed linter misses an incompatible CI pin.

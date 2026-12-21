@@ -83,6 +83,8 @@ skills/go-project/scripts/test-scaffold.sh       # scaffold sample Go modules an
 skills/go-vuln-ledger/scripts/test-check-ledger.sh  # the ledger checker's pass and failure cases
 ```
 
+CI also generates a sample module and runs the linter and vulnerability scanner pinned in its workflow. [`scripts/check-scaffold-ci.rb`](scripts/check-scaffold-ci.rb) checks that both generated jobs select Go from `go.mod` and use the same actions as the scaffold job here.
+
 - [`AGENTS.md`](AGENTS.md): the rules for editing this repo (also read by agents).
 - [`doc/conventions.md`](doc/conventions.md): every technical decision. Change it first, then the skills.
 - [`doc/authoring.md`](doc/authoring.md): how a skill is written, and the shared example model.
@@ -99,6 +101,6 @@ skills/go-vuln-ledger/scripts/test-check-ledger.sh  # the ledger checker's pass 
 skills/<name>/   SKILL.md · references/ · assets/ · scripts/ · agents/openai.yaml (explicit-only skills)
 evals/           one file per skill
 model/           shared example Go module
-scripts/         check-skills.sh · check-frontmatter.rb · eval-skills.sh · test-skills.sh · skill-graph.sh · install.sh · test-go-examples.sh · test-ui-examples.mjs
+scripts/         check-skills.sh · check-frontmatter.rb · check-scaffold-ci.rb · eval-skills.sh · test-skills.sh · skill-graph.sh · install.sh · test-go-examples.sh · test-ui-examples.mjs
 doc/             conventions, authoring standard, rule map, style guides, trust audit, graph-eng/
 ```

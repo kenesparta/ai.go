@@ -5,7 +5,7 @@ license: MIT
 disable-model-invocation: true
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Go project scaffolding

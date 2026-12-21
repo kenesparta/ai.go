@@ -98,3 +98,19 @@ jobs:
           go-version-file: model/go.mod
           cache-dependency-path: model/go.mod
       - run: skills/go-project/scripts/test-scaffold.sh
+      - name: Check a generated workflow and read its tool versions
+        id: tools
+        run: |
+          skills/go-project/scripts/scaffold.sh --create ci-shop --module example.com/shop --bc orders --app api
+          ruby scripts/check-scaffold-ci.rb ci-shop/.github/workflows/ci.yml >> "$GITHUB_OUTPUT"
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: ${{ steps.tools.outputs.lint }}
+          working-directory: ci-shop
+      - name: Scan the generated project with its pinned govulncheck
+        working-directory: ci-shop
+        env:
+          GOVULNCHECK_VERSION: ${{ steps.tools.outputs.govulncheck }}
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION"
+          govulncheck ./...
