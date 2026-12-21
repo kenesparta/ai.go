@@ -1,0 +1,122 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocritic
+    - gosec
+    - misspell
+    - noctx
+    - nolintlint
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: false
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: dot-imports
+        - name: receiver-naming
+        - name: bare-return
+    depguard:
+      rules:
+        global:
+          list-mode: lax
+          deny:
+            - pkg: io/ioutil
+              desc: "use io or os instead of deprecated io/ioutil"
+            - pkg: github.com/pkg/errors
+              desc: "use standard errors and fmt.Errorf with %w (BP-01, BP-03)"
+            - pkg: unsafe
+              desc: "unsafe is forbidden by default; use a safe API (VUL-40)"
+            - pkg: go.uber.org/mock
+              desc: "use hand-written fakes instead of mocking frameworks (BP-26)"
+            - pkg: github.com/stretchr/testify/mock
+              desc: "use hand-written fakes instead of mocking frameworks (BP-26)"
+        domain-purity:
+          files:
+            - "**/internal/*/domain/*.go"
+            - "**/internal/*/*/domain/*.go"
+            - "**/internal/sharedkernel/*.go"
+          list-mode: lax
+          deny:
+            - pkg: net/http
+              desc: "domain must not import net/http (DOM-01)"
+            - pkg: encoding/json
+              desc: "domain must not import encoding/json; put JSON DTOs in the app package (DOM-01, ADP-02)"
+            - pkg: database/sql
+              desc: "domain must not import database/sql (DOM-01)"
+            - pkg: log/slog
+              desc: "domain must not log directly except redacting interfaces (DOM-01)"
+            - pkg: os
+              desc: "domain must not perform OS I/O (DOM-01)"
+            - pkg: github.com/jackc/pgx/v5
+              desc: "domain must not import pgx (DOM-01, PRJ-06)"
+            - pkg: github.com/spf13/cobra
+              desc: "domain must not import cobra (DOM-01, PRJ-06)"
+            - pkg: github.com/wailsapp/wails
+              desc: "domain must not import wails (DOM-01, PRJ-06)"
+        application-purity:
+          files:
+            - "**/internal/*/application/**/*.go"
+            - "**/internal/*/*/application/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: net/http
+              desc: "application must not import net/http (PRJ-06)"
+            - pkg: encoding/json
+              desc: "application must not import encoding/json (PRJ-06)"
+            - pkg: database/sql
+              desc: "application must not import database/sql (PRJ-06)"
+            - pkg: log/slog
+              desc: "application must not import log/slog (PRJ-06)"
+            - pkg: github.com/jackc/pgx/v5
+              desc: "application must not import pgx (PRJ-06)"
+            - pkg: github.com/spf13/cobra
+              desc: "application must not import cobra (PRJ-06)"
+            - pkg: github.com/wailsapp/wails
+              desc: "application must not import wails (PRJ-06)"
+{{depguard_extra}}
+    forbidigo:
+      forbid:
+        - pattern: '^os\.Exit$'
+          msg: "return error from library code; only cmd/*/main.go may call os.Exit (ADP-21, ADP-26, DSK-15)"
+        - pattern: '^os\.(Chdir|Getwd)$'
+          msg: "inject explicit root paths instead of relying on cwd (ADP-24, BP-27)"
+        - pattern: '^http\.(Get|Post|PostForm|Head|DefaultClient)$'
+          msg: "use a shared *http.Client with explicit timeouts and context (BP-14, ADP-27)"
+        - pattern: '^fmt\.Print(f|ln)?$'
+          msg: "use log/slog or write to an explicit io.Writer instead of fmt.Print* (ADP-21, ADP-25)"
+        - pattern: '^time\.Sleep$'
+          msg: "use testing/synctest, context timers, or channels instead of time.Sleep (BP-27)"
+  exclusions:
+    rules:
+      - path: cmd/.+/main\.go
+        linters:
+          - forbidigo
+      - path: tools/checkrules/
+        linters:
+          - forbidigo
+      - path: _test\.go
+        linters:
+          - gosec
+          - bodyclose
+          - noctx
+          - depguard
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,0 +1,147 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocritic
+    - gosec
+    - misspell
+    - noctx
+    - nolintlint
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: false
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: dot-imports
+        - name: receiver-naming
+        - name: bare-return
+    depguard:
+      rules:
+        global:
+          list-mode: lax
+          deny:
+            - pkg: io/ioutil
+              desc: "use io or os instead of deprecated io/ioutil"
+            - pkg: github.com/pkg/errors
+              desc: "use standard errors and fmt.Errorf with %w (BP-01, BP-03)"
+            - pkg: unsafe
+              desc: "unsafe is forbidden by default; use a safe API (VUL-40)"
+            - pkg: go.uber.org/mock
+              desc: "use hand-written fakes instead of mocking frameworks (BP-26)"
+            - pkg: github.com/stretchr/testify/mock
+              desc: "use hand-written fakes instead of mocking frameworks (BP-26)"
+        domain-purity:
+          files:
+            - "**/internal/*/domain/*.go"
+            - "**/internal/sharedkernel/*.go"
+          list-mode: lax
+          deny:
+            - pkg: net/http
+              desc: "domain must not import net/http (DOM-01)"
+            - pkg: encoding/json
+              desc: "domain must not import encoding/json; put JSON DTOs in the app package (DOM-01, ADP-02)"
+            - pkg: database/sql
+              desc: "domain must not import database/sql (DOM-01)"
+            - pkg: log/slog
+              desc: "domain must not log directly except redacting interfaces (DOM-01)"
+            - pkg: os
+              desc: "domain must not perform OS I/O (DOM-01)"
+        orders-isolation:
+          files:
+            - "**/internal/orders/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: example.com/model/internal/accounts
+              desc: "bounded contexts must not import other bounded contexts (DOM-24, APP-17)"
+            - pkg: example.com/model/internal/inventory
+              desc: "bounded contexts must not import other bounded contexts (DOM-24, APP-17)"
+            - pkg: example.com/model/internal/api
+              desc: "bounded contexts must not import app packages (DOM-01)"
+            - pkg: example.com/model/internal/desktop
+              desc: "bounded contexts must not import app packages (DOM-01)"
+        accounts-isolation:
+          files:
+            - "**/internal/accounts/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: example.com/model/internal/orders
+              desc: "bounded contexts must not import other bounded contexts (DOM-24, APP-17)"
+            - pkg: example.com/model/internal/inventory
+              desc: "bounded contexts must not import other bounded contexts (DOM-24, APP-17)"
+            - pkg: example.com/model/internal/api
+              desc: "bounded contexts must not import app packages (DOM-01)"
+            - pkg: example.com/model/internal/desktop
+              desc: "bounded contexts must not import app packages (DOM-01)"
+        inventory-isolation:
+          files:
+            - "**/internal/inventory/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: example.com/model/internal/orders
+              desc: "bounded contexts must not import other bounded contexts (DOM-24, APP-17)"
+            - pkg: example.com/model/internal/accounts
+              desc: "bounded contexts must not import other bounded contexts (DOM-24, APP-17)"
+        app-isolation:
+          files:
+            - "**/internal/api/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: example.com/model/internal/desktop
+              desc: "app packages must not import other app packages (ARC-04)"
+        desktop-isolation:
+          files:
+            - "**/internal/desktop/**/*.go"
+          list-mode: lax
+          deny:
+            - pkg: example.com/model/internal/api
+              desc: "app packages must not import other app packages (ARC-04)"
+    forbidigo:
+      forbid:
+        - pattern: '^os\.Exit$'
+          msg: "return error from library code; only cmd/*/main.go may call os.Exit (ADP-21, ADP-26, DSK-15)"
+        - pattern: '^os\.(Chdir|Getwd)$'
+          msg: "inject explicit root paths instead of relying on cwd (ADP-24, BP-27)"
+        - pattern: '^http\.(Get|Post|PostForm|Head|DefaultClient)$'
+          msg: "use a shared *http.Client with explicit timeouts and context (BP-14, ADP-27)"
+  exclusions:
+    rules:
+      - path: cmd/.+/main\.go
+        linters:
+          - forbidigo
+      - path: tools/checkrules/
+        linters:
+          - forbidigo
+      - path: _test\.go
+        linters:
+          - gosec
+          - bodyclose
+          - noctx
+          - depguard
+          - forbidigo
+      - path: internal/accounts/domain/
+        linters:
+          - depguard
+        text: "log/slog"
+      - path: internal/api/auth/
+        linters:
+          - depguard
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

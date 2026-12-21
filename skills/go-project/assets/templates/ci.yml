@@ -1,0 +1,116 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOSUMDB: sum.golang.org
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Applied migrations are never edited (ADP-18)
+        if: github.event_name == 'pull_request'
+        run: |
+          edited="$(git diff --no-renames --name-only --diff-filter=DMT --end-of-options HEAD^1 HEAD -- migrations/ cmd/desktop/migrations/)"
+          if [ -n "$edited" ]; then
+            echo "::error::An applied migration was edited, renamed or deleted (ADP-18). Restore it and add a new migration instead."
+            echo "$edited"
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::Unformatted Go files found; run gofmt -w ."
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Go vet
+        run: go vet -mod=readonly ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.1.6
+
+      - name: Deterministic workspace rules
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            go run -mod=readonly ./tools/checkrules --base HEAD^1
+          else
+            go run -mod=readonly ./tools/checkrules
+          fi
+
+      - name: Tests with race detector
+        run: go test -mod=readonly -race ./...
+
+      - name: Frontend checks and binding drift (when present)
+        run: |
+          for ui in cmd/desktop/ui web; do
+            if [ -f "$ui/package.json" ]; then
+              npm ci --prefix "$ui"
+              npm run --prefix "$ui" lint --if-present
+              npm run --prefix "$ui" typecheck --if-present
+              npm test --prefix "$ui" --if-present
+            fi
+          done
+          changes="$(git status --porcelain --untracked-files=all -- cmd/desktop/ui/src/bindings web/src/bindings)"
+          if [ -n "$changes" ]; then
+            echo "::error::Generated frontend bindings are out of date or untracked (UI-01)."
+            echo "$changes"
+            exit 1
+          fi
+
+      - name: Vulnerability scan (govulncheck)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          govulncheck ./...
+
+  weekly:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fuzz smoke pass
+        run: |
+          pkgs="$(grep -rlE '^func Fuzz[A-Za-z0-9_]+\(' --include='*_test.go' . | xargs -r -n1 dirname | sort -u || true)"
+          for pkg in $pkgs; do
+            for fn in $(grep -oE '^func (Fuzz[A-Za-z0-9_]+)' "$pkg"/*_test.go | awk '{print $2}' | sort -u); do
+              go test -mod=readonly -run='^$' -fuzz="^${fn}\$" -fuzztime=30s "$pkg"
+            done
+          done
+
+      - name: Weekly vulnerability scan (govulncheck)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          govulncheck ./...
