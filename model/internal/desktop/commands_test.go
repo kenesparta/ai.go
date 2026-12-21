@@ -49,30 +49,70 @@ func TestDesktopCommandsWorkWithoutWindowAndExportAtomically(t *testing.T) {
 		t.Errorf("ConfirmOrder(customer) err = %v, want CommandError(forbidden)", err)
 	}
 
-	// Atomic export leaves previous contents intact on canceled context.
+	// A successful export replaces the previous file and reports progress.
 	dst := filepath.Join(t.TempDir(), "orders.csv")
 	if err := os.WriteFile(dst, []byte("previous\n"), 0o600); err != nil {
 		t.Fatalf("seed file: %v", err)
 	}
-	canceledCtx, cancel := context.WithCancel(ctx)
-	cancel()
 	row := application.OrderSummary{
 		ID: domain.NewOrderID(), Status: domain.StatusPlaced, TotalCents: 2400,
-		Currency: domain.CurrencyUSD, LineCount: 1, PlacedAt: time.Now().UTC(),
+		Currency: domain.CurrencyUSD, LineCount: 1, PlacedAt: time.Unix(1, 0).UTC(),
 	}
-	if _, err := desktop.SaveExport(canceledCtx, dst, []application.OrderSummary{row}, nil); err == nil {
-		t.Fatal("SaveExport(canceled) unexpectedly succeeded")
-	}
-	data, err := os.ReadFile(dst)
-	if err != nil || string(data) != "previous\n" {
-		t.Fatalf("canceled export corrupted destination: got %q (%v)", string(data), err)
-	}
-
 	var updates int
 	resp, err := desktop.SaveExport(ctx, dst, []application.OrderSummary{row}, func(desktop.ExportProgress) {
 		updates++
 	})
 	if err != nil || resp.Written != 1 || updates != 1 {
 		t.Fatalf("SaveExport() = (%+v, %v, updates=%d)", resp, err, updates)
+	}
+	want := "id,status,total_cents,currency,line_count,placed_at\n" +
+		row.ID.String() + ",placed,2400,usd,1,1970-01-01T00:00:01Z\n"
+	if data, err := os.ReadFile(dst); err != nil || string(data) != want {
+		t.Fatalf("destination = %q (%v), want %q", data, err, want)
+	}
+}
+
+func TestSaveExportCancellationPreservesDestination(t *testing.T) {
+	row := application.OrderSummary{
+		ID: domain.NewOrderID(), Status: domain.StatusPlaced, Currency: domain.CurrencyUSD,
+		TotalCents: 2400, LineCount: 1, PlacedAt: time.Unix(1, 0).UTC(),
+	}
+	for _, tc := range []struct {
+		name        string
+		rows        []application.OrderSummary
+		cancelAfter int64
+	}{
+		{"before empty export", nil, 0},
+		{"before first row", []application.OrderSummary{row}, 0},
+		{"between rows", []application.OrderSummary{row, row}, 1},
+		{"after last row", []application.OrderSummary{row}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			dst := filepath.Join(dir, "orders.csv")
+			const previous = "previous\n"
+			if err := os.WriteFile(dst, []byte(previous), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if tc.cancelAfter == 0 {
+				cancel()
+			}
+			_, err := desktop.SaveExport(ctx, dst, tc.rows, func(p desktop.ExportProgress) {
+				if p.Written == tc.cancelAfter {
+					cancel()
+				}
+			})
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("SaveExport() error = %v, want context.Canceled", err)
+			}
+			if data, err := os.ReadFile(dst); err != nil || string(data) != previous {
+				t.Errorf("destination = %q (%v), want %q", data, err, previous)
+			}
+			if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+				t.Errorf("export directory = %v (%v), want only orders.csv", files, err)
+			}
+		})
 	}
 }

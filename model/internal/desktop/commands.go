@@ -372,6 +372,9 @@ func (s *State) ConfirmOrder(ctx context.Context, rawID string) error {
 // SaveExport writes rows to a private temp sibling (0o600), flushes and atomically replaces destination (DSK-08).
 // The destination path must come from a Go-opened OS file dialog, never from webview payload (DSK-07).
 func SaveExport(ctx context.Context, destination string, rows []application.OrderSummary, onProgress func(ExportProgress)) (ExportResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+	}
 	dir := filepath.Dir(destination)
 	tmp, err := os.CreateTemp(dir, ".export-*.tmp")
 	if err != nil {
@@ -434,6 +437,9 @@ func SaveExport(ctx context.Context, destination string, rows []application.Orde
 		return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
 	}
 	if err := tmp.Close(); err != nil {
+		return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+	}
+	if err := ctx.Err(); err != nil {
 		return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
 	}
 	if err := os.Rename(tmpPath, destination); err != nil {

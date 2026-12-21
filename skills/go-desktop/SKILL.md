@@ -4,7 +4,7 @@ description: Builds Go desktop apps with Wails. Use when implementing or reviewi
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Go desktop apps (Wails)

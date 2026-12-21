@@ -271,22 +271,51 @@ func (o *OrdersService) ExportOrders() (*desktop.ExportResponse, error) {
 ```
 
 ```go
-// internal/desktop/commands.go (excerpt of SaveExport)
-tmp, err := os.CreateTemp(filepath.Dir(destination), ".export-*.tmp")
+// internal/desktop/commands.go (start of SaveExport)
+if err := ctx.Err(); err != nil {
+	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+}
+dir := filepath.Dir(destination)
+tmp, err := os.CreateTemp(dir, ".export-*.tmp")
 if err != nil {
 	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
 }
 tmpPath := tmp.Name()
 cleanup := true
 defer func() {
-	if cleanup { _ = os.Remove(tmpPath) }
+	if cleanup {
+		_ = os.Remove(tmpPath)
+	}
 }()
 if err := tmp.Chmod(0o600); err != nil {
 	_ = tmp.Close()
 	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
 }
-// Stream rows with bufio.NewWriterSize(tmp, 32*1024) + reused bytes.Buffer, checking ctx.Err() per row,
-// then bw.Flush(), tmp.Sync(), tmp.Close(), os.Rename(tmpPath, destination), cleanup = false.
+```
+
+Stream rows with `bufio.NewWriterSize(tmp, 32*1024)` and a reusable `bytes.Buffer`. Check `ctx.Err()` before each row and again immediately before replacing the destination. Cancellation can arrive during the final progress callback or while the writer flushes.
+
+```go
+// internal/desktop/commands.go (end of SaveExport)
+if err := bw.Flush(); err != nil {
+	_ = tmp.Close()
+	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+}
+if err := tmp.Sync(); err != nil {
+	_ = tmp.Close()
+	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+}
+if err := tmp.Close(); err != nil {
+	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+}
+if err := ctx.Err(); err != nil {
+	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+}
+if err := os.Rename(tmpPath, destination); err != nil {
+	return ExportResponse{}, &CommandError{Kind: ErrKindInternal, Code: "internal", cause: err}
+}
+cleanup = false
+return ExportResponse{Written: written}, nil
 ```
 
 ## DSK-17 Tests without a window
@@ -324,7 +353,7 @@ func TestCustomerCannotConfirmAndExportPreservesPreviousFile(t *testing.T) {
 }
 ```
 
-Test `SaveExport` against a pre-existing file with a cancelled context and a failing read, asserting the previous file's bytes remain intact and no `.export-*.tmp` sibling remains.
+Test cancellation before an empty export, between rows and from the last progress callback. For each cancellation or failed read, verify the previous file's bytes remain intact and no `.export-*.tmp` sibling remains.
 
 ## Pitfalls
 

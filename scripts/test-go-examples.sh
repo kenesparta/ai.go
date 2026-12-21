@@ -36,6 +36,8 @@ for topic, marker, rel in [
     ("adapters/errors", "func FromOrderError(", "internal/api/httpapi/problem.go"),
     ("domain/ledger", "func Balance(", "internal/inventory/domain/stock.go"),
     ("desktop/commands", "func HelpURL(", "internal/desktop/commands.go"),
+    ("desktop/commands", "start of SaveExport", "internal/desktop/commands.go"),
+    ("desktop/commands", "end of SaveExport", "internal/desktop/commands.go"),
     ("vuln-code/classes", "func CarrierKeyMatches(", "internal/api/manifest/manifest.go"),
 ]:
     ex = norm(snippet(topic, marker))

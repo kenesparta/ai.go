@@ -81,9 +81,9 @@
 **Failure looks like:** filtering the `UPDATE` by status alone, failing to increment `revision` atomically with `WHERE id = ? AND customer_id = ? AND revision = ?`, or replacing order lines after `RowsAffected() == 0`.
 
 ### B13 Preserve an earlier export
-**Prompt:** "Export over an existing CSV file. Fail the first database read, then cancel mid-write, then succeed."
+**Prompt:** "Export over an existing CSV file. Fail the first database read, cancel mid-write, try an already cancelled empty export, cancel from the last progress callback, then succeed."
 **Must satisfy:** DSK-08, DSK-17
-**Failure looks like:** truncating the destination path before all rows flush and `Sync()`; leaving partial output or an orphaned `.export-*.tmp` sibling file behind on cancellation or error.
+**Failure looks like:** A cancelled export reports success, replaces the previous bytes or leaves a temporary sibling. Checking cancellation only at the start of each row misses empty exports and cancellation after the last row.
 
 ### B14 Scope secondary windows and bound services
 **Prompt:** "Add an invoice preview window opened from the main window, and ensure only the preview surface reads invoice PDFs."
