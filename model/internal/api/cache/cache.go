@@ -2,6 +2,7 @@ package cache
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -62,7 +63,20 @@ func NewCachedOrderQueries(inner application.OrderQueries, maxSize int, ttl time
 	}
 }
 
-// FindView returns an owner-scoped view, coalescing concurrent misses and counting freshness from read start (PRF-08).
+func cloneView(view *application.OrderView) *application.OrderView {
+	if view == nil {
+		return nil
+	}
+	result := *view
+	result.Lines = slices.Clone(view.Lines)
+	if view.ShippedAt != nil {
+		at := *view.ShippedAt
+		result.ShippedAt = &at
+	}
+	return &result
+}
+
+// FindView returns a caller-owned view, coalescing owner-scoped misses and counting freshness from read start (PRF-08).
 func (c *CachedOrderQueries) FindView(ctx context.Context, id domain.OrderID, owner sharedkernel.UserID) (*application.OrderView, error) {
 	key := cacheKey{owner: owner, id: id}
 	now := c.now()
@@ -70,13 +84,13 @@ func (c *CachedOrderQueries) FindView(ctx context.Context, id domain.OrderID, ow
 	c.mu.Lock()
 	if entry, ok := c.entries[key]; ok && now.Before(entry.expiresAt) {
 		c.mu.Unlock()
-		return entry.view, nil
+		return cloneView(entry.view), nil
 	}
 	if call, ok := c.calls[key]; ok {
 		c.mu.Unlock()
 		select {
 		case <-call.done:
-			return call.view, call.err
+			return cloneView(call.view), call.err
 		case <-ctx.Done():
 			return nil, domain.NewOrderInfraError(ctx.Err())
 		}
@@ -87,9 +101,11 @@ func (c *CachedOrderQueries) FindView(ctx context.Context, id domain.OrderID, ow
 
 	readStart := c.now()
 	view, err := c.inner.FindView(ctx, id, owner)
+	// Only the cache and its waiters share this immutable snapshot.
+	snapshot := cloneView(view)
 
 	c.mu.Lock()
-	call.view = view
+	call.view = snapshot
 	call.err = err
 	close(call.done)
 	delete(c.calls, key)
@@ -104,7 +120,7 @@ func (c *CachedOrderQueries) FindView(ctx context.Context, id domain.OrderID, ow
 				}
 				c.order = append(c.order, key)
 			}
-			c.entries[key] = cacheEntry{view: view, expiresAt: expiresAt}
+			c.entries[key] = cacheEntry{view: snapshot, expiresAt: expiresAt}
 		}
 	}
 	c.mu.Unlock()

@@ -115,7 +115,7 @@ func ReadManifest(r io.Reader) ([]domain.OrderID, error) {
 
 ## PRF-06 Reuse buffers in loops and preallocate
 
-`fmt.Sprintf` inside a row loop boxes arguments to `any`, parses format strings and allocates a fresh `string` every iteration. Reuse one `bytes.Buffer` or `strings.Builder` with `Reset()` (which preserves its backing capacity), format integers and timestamps with `strconv.AppendInt` and `time.Time.AppendFormat` into a small stack array, and preallocate slices and maps with `make([]T, 0, n)` or `make(map[K]V, n)` when the count is known and trusted.
+`fmt.Sprintf` inside a row loop boxes arguments to `any`, parses format strings and allocates a fresh `string` every iteration. Reuse a `bytes.Buffer` with `Reset()` for repeated rows. A `strings.Builder` suits a single string and its reset drops storage. For streamed rows, format integers and timestamps with `strconv.AppendInt` and `time.Time.AppendFormat` into a small stack array, and preallocate slices and maps with `make([]T, 0, n)` or `make(map[K]V, n)` when the count is known and trusted.
 
 **Bad**: `fmt.Sprintf` and repeated slice doubling on every row.
 

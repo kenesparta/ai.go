@@ -72,7 +72,7 @@ This skill stops at `docs/architecture.md`. The `go-project` skill creates or ex
 
 **The steps after it**:
 1. When scaffolding, `go-project` applies any printed add-mode edits (such as updating `depguard` in `.golangci.yml`, `AGENTS.md`, `From<Agg>Error` in `internal/api/httpapi`, or moving shared types into `internal/sharedkernel`), tidies `go.mod`/`go.sum`, and runs the Go gate (PRJ-12).
-2. New module only: move `docs/architecture.md`, plus the PRD and design doc when they exist, into the new module's `docs/`.
+2. New module only: copy the agreed blueprint to `docs/architecture.md` and any PRD and design into `docs/plans/`, preserving existing files.
 3. Fill the new `docs/domain/<bc>.md` files from §3 of the blueprint. Keep existing domain docs intact when adding to a module, updating only what the agreed decisions change.
 4. Add `docs/architecture.md` to the docs map in `AGENTS.md`: read it before adding a context, an app, a cross-context port or an only-when-needed pattern.
 5. Desktop app, when the blueprint has one: wire the Wails runtime, narrow bound services, SQLite store and webview over the scaffolded `internal/desktop` and `cmd/desktop` skeleton using `go-desktop` and `go-ui`.
@@ -93,8 +93,10 @@ scripts/scaffold.sh --create ~/code/shop --module example.com/shop \
   --bc orders:Order --bc accounts:User --bc inventory:StockItem \
   --app api --app worker
 # afterwards
-mv ~/code/shop-planning/docs/architecture.md ~/code/shop-planning/docs/Spec-0001—Shop.md \
-   ~/code/shop-planning/docs/Design-0001—Shop.md ~/code/shop/docs/
+mkdir -p ~/code/shop/docs/plans
+cp -n ~/code/shop-planning/docs/architecture.md ~/code/shop/docs/
+cp -n ~/code/shop-planning/docs/plans/Spec-0001—Shop.md ~/code/shop/docs/plans/
+cp -n ~/code/shop-planning/docs/plans/Design-0001—Shop.md ~/code/shop/docs/plans/
 ```
 
 ```text

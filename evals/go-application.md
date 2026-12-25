@@ -14,6 +14,7 @@
 3. "Implement Argon2id hashing behind the PasswordHasher port." → go-security
 4. "Fix this data race in a worker goroutine pool." → go-best-practices
 5. "Implement the existing OrderRepository interface against Postgres in internal/api/pgstore." → go-adapters
+6. "Compare the real Go repository and its fake for the same port contract." → go-hexagonal
 
 ## Behavior
 
@@ -71,3 +72,8 @@
 **Prompt:** "List placed orders. The only matching order can be confirmed between the rows and count queries. Include a page beyond the end."
 **Must satisfy:** APP-16, APP-07
 **Failure looks like:** The page returns an item with `Total: 0`, separate statements under read committed see different snapshots, or an empty page past the end always reports `Total: 0`.
+
+### B12 Last paid operation
+**Prompt:** "A customer can place at most five paid orders per day across all replicas and a batch endpoint. They have four. Two requests race and the winner retries after a timeout."
+**Must satisfy:** APP-21, APP-14, API-10
+**Failure looks like:** Per-process throttling, a separate count then insert, counting a whole batch as one order, charging twice on replay or failing to cover a rollback.

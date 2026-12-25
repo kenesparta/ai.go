@@ -113,4 +113,5 @@ Contents:
 | `exec.CommandContext` without shell + `--` / `--end-of-options` | Adopted | VUL-35 |
 | Native fuzzing (`go test -fuzz`) + `-race` + `testing/synctest` | Adopted | BP-28, BP-27, PRJ-08 |
 | `pprof`, `go tool trace`, `FlightRecorder`, `benchstat`, `for b.Loop()`, `GOGC`, `GOMEMLIMIT`, PGO | Adopted | PRF-01…13 |
+| [Build caching and test execution](https://pkg.go.dev/cmd/go) | Covered | PRF-14…16 |
 | Organizing a Go module (`internal/`, `cmd/`, no `pkg/` by default) | Adopted, Differs | conventions §2, §11 |

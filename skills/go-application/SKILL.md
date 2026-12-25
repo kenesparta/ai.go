@@ -1,15 +1,17 @@
 ---
 name: go-application
-description: Designs Go use cases and ports in application packages. Use when writing or reviewing commands, repository interfaces, query ports, read models, pagination or in-memory fakes. Use go-domain for aggregates and go-adapters for net/http and pgx implementations.
+description: Designs Go use cases and ports in application packages. Use when writing or reviewing commands, business limits, repository interfaces, query ports, read models, pagination or in-memory fakes. Use go-domain for aggregates and go-adapters for net/http and pgx implementations.
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Go application layer
 
 Rules for `internal/<bc>/application` in a DDD/hexagonal bounded context: use cases, commands, port interfaces, read models and in-memory fakes. The shared conventions win over this skill, and this skill wins over `go-best-practices`; aggregates belong to `go-domain` and concrete `net/http`/`pgx` implementations to `go-adapters`. In an existing project, the code is the source of truth for patterns (naming, layout) and this skill for rules.
+
+Use `go-hexagonal` when checking port interchangeability or moving an effect out of the core. Use `go-ddd` for ownership across contexts.
 
 ## Layout
 
@@ -57,6 +59,7 @@ func (uc *CancelOrder) Execute(ctx context.Context, cmd CancelOrderCommand) erro
 - **APP-14** Commit cross-aggregate or aggregate-plus-event writes through one port method implemented in one `pgx.Tx`; across contexts without a shared transaction, use events plus an outbox (only when needed). Drain events with `TakeEvents()` and never publish directly from a use case. [→ details](references/use-cases.md#app-14-one-port-call-per-atomic-write)
 - **APP-17** Reach another bounded context through a port interface the calling context owns (`Catalog`), implemented in the app package (`depguard`, `tools/checkrules`); never import another BC or call its use case. Contexts stay decoupled. [→ details](references/use-cases.md#app-17-another-context-is-a-port-this-context-owns)
 - **APP-20** Make steps driven by messages or retries idempotent: when the aggregate is already in the target state, return an already-applied outcome (`ShipOutcomeAlreadyShipped`) with no write and no event. Redeliveries succeed instead of dead-lettering. [→ details](references/use-cases.md#app-20-message-driven-steps-are-idempotent)
+- **APP-21** Reserve scarce or paid work atomically against the agreed business limit across entry points and replicas. Charge for work units and reuse the reservation on replay of the same intent. [Concurrency cases](references/use-cases.md#app-21-reserve-scarce-work)
 
 ### Commands and ownership
 - **APP-06** Put the caller (`Actor`) in every command that touches owned data and pass it to every port call; staff flows are separate use cases (APP-19). Missing and foreign IDs both return `ErrOrderNotFound` at the port. [→ details](references/commands.md#app-06-owned-data-the-command-carries-the-caller)

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repo holds twenty-three Go skills in the open Agent Skills format (`skills/<name>/SKILL.md`), loaded by Claude Code, Codex, Gemini CLI and Antigravity CLI: eleven for writing, designing and planning Go code (`go-*`), and twelve that run a Go vulnerability program (`go-vuln-*`, which share the `VUL-` prefix and name each rule's home in the rule map). All skills follow `doc/conventions.md`, `doc/authoring.md` and `doc/rule-map.md`. Read only what the task needs.
+This repo holds thirty-three Go skills in the open Agent Skills format (`skills/<name>/SKILL.md`), loaded by Claude Code, Codex, Gemini CLI and Antigravity CLI: twenty-one for planning, designing, building and delivering Go projects (`go-*`), and twelve that run a Go vulnerability program (`go-vuln-*`, which share the `VUL-` prefix and name each rule's home in the rule map). All skills follow `doc/conventions.md`, `doc/authoring.md` and `doc/rule-map.md`. Read only what the task needs.
 
 ## Docs map
 
@@ -33,6 +33,8 @@ scripts/skill-graph.sh                         # after changing which skills a s
                                                # commit the regenerated doc/graph-eng/skills.md with the change
 (cd model && test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run && go run ./tools/checkrules && go test -race ./...)
                                                # tests, race detector, linter and deterministic workspace rules on the shared model
+go test -race skills/go-prd-writer/scripts/*.go  # check the offline feature dependency helper
+go test -race skills/go-github-workflow/scripts/*.go  # check the offline GitHub ruleset helper
 scripts/test-go-examples.sh                    # compile and test Go skill examples against model/
 node --test scripts/test-ui-examples.mjs       # check frontend client examples against generated bindings
 skills/go-project/scripts/test-scaffold.sh     # after any change to go-project assets or scripts

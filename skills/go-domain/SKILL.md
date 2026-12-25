@@ -4,12 +4,14 @@ description: Models Go domain invariants. Use when implementing or reviewing agg
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Go domain layer
 
 Rules for `internal/<bc>/domain` and `internal/sharedkernel`: value objects (VOs), typed IDs, closed-set enums, entities, aggregates, aggregate errors, domain services, and events and ledgers when a requirement calls for them. Precedence: the shared conventions win over this skill, and this skill wins over `go-best-practices`. In an existing project the code is the source of truth for patterns (naming, layout) and this skill for rules.
+
+Use `go-ddd` to resolve vocabulary, ownership or consistency boundaries before implementing the agreed model.
 
 Examples use the `orders`, `accounts` and `inventory` bounded contexts: `Order`, `OrderLine`, `Money`, `OrderError`, `User`, `Email`, `StockItem`.
 

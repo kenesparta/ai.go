@@ -280,6 +280,9 @@ for range 5 {
 func NewHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 		Transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 2 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			MaxIdleConns:          50,
@@ -291,33 +294,59 @@ func NewHTTPClient(timeout time.Duration) *http.Client {
 }
 ```
 
-Retry only idempotent requests (`GET` or idempotency-keyed `PUT`) on transient errors with bounded exponential backoff and jitter:
+For a fixed, trusted catalog endpoint expecting JSON, validate each attempt before accepting the body. Use a positive client timeout. The standard transport handles gzip it negotiated itself. Reject remaining encodings. Bound decoded bytes even if Content-Length is small or unknown.
+
+```go
+func catalogResponse(resp *http.Response) ([]byte, error) {
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected catalog status %d", resp.StatusCode)
+	}
+	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" || resp.Header.Get("Content-Encoding") != "" {
+		return nil, errors.New("unexpected catalog representation")
+	}
+	const maxBytes = 1 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read catalog: %w", err)
+	}
+	if len(body) > maxBytes {
+		return nil, errors.New("catalog response too large")
+	}
+	if !json.Valid(body) {
+		return nil, errors.New("invalid catalog JSON")
+	}
+	return body, nil
+}
+```
+
+Keep retry classification separate from parsing. This fixed endpoint permits retries only on the named transient statuses. For a provider with Retry-After, honor its lower bound within the remaining deadline or defer the attempt.
 
 ```go
 func doIdempotentGet(ctx context.Context, client *http.Client, target string) ([]byte, error) {
 	delay := 100 * time.Millisecond
-	const maxAttempts = 3
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
+	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 		if err != nil {
 			return nil, err
 		}
 		resp, err := client.Do(req)
-		if err == nil {
-			body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-			_ = resp.Body.Close()
-			if readErr == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				return body, nil
-			}
-			if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
-				return nil, fmt.Errorf("upstream status %d", resp.StatusCode)
-			}
-			err = fmt.Errorf("upstream status %d", resp.StatusCode)
-		}
-		if attempt == maxAttempts {
+		if err != nil {
 			return nil, err
 		}
-		jitter := time.Duration(rand.Int64N(int64(delay/2) + 1)) //nolint:gosec // backoff jitter, not cryptographic
+		switch resp.StatusCode {
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			if attempt == 3 || resp.Header.Get("Retry-After") != "" {
+				return catalogResponse(resp)
+			}
+		default:
+			return catalogResponse(resp)
+		}
+		if err := resp.Body.Close(); err != nil {
+			return nil, fmt.Errorf("close catalog response: %w", err)
+		}
+		jitter := time.Duration(rand.Int64N(int64(delay / 2))) //nolint:gosec // retry jitter
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
@@ -325,9 +354,10 @@ func doIdempotentGet(ctx context.Context, client *http.Client, target string) ([
 		}
 		delay *= 2
 	}
-	return nil, errors.New("unreachable")
 }
 ```
+
+Decode the complete response into the expected DTO and validate its shape, SKU membership, duplicates, currencies and values. Return `ErrOrderUnknownSKU` only for a valid reply whose contract identifies a missing product. Map transport failures and malformed upstream data to a safe infrastructure error. Keep raw bodies and credential-bearing URLs out of logs.
 
 ## Pitfalls
 

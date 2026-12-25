@@ -28,25 +28,15 @@ warn() { printf 'warning: %s\n' "$*" | tee -a "$REPORT" >&2; }
 
 rel() { printf '%s' "${1#"$ROOT"/}"; }
 
+PREFIXES="$ROOT/scripts/skill-prefixes.tsv"
+
 prefix_for() {
-  case "$1" in
-    go-best-practices) echo BP ;;
-    go-domain) echo DOM ;;
-    go-application) echo APP ;;
-    go-adapters) echo ADP ;;
-    go-security) echo SEC ;;
-    go-project) echo PRJ ;;
-    go-plan) echo PLN ;;
-    go-performance) echo PRF ;;
-    go-desktop) echo DSK ;;
-    go-ui) echo UI ;;
-    go-architecture) echo ARC ;;
-    go-vuln-*) echo VUL ;;
-    *) echo "" ;;
-  esac
+  local name="$1"
+  case "$name" in go-vuln-*) name='go-vuln-*' ;; esac
+  awk -v name="$name" '$1 == name { print $2 }' "$PREFIXES"
 }
 
-ID_RE='(BP|DOM|APP|ADP|SEC|PRJ|PLN|PRF|DSK|UI|ARC|VUL)-[0-9][0-9]'
+ID_RE="($(cut -f2 "$PREFIXES" | paste -sd '|' -))-[0-9][0-9]"
 
 is_go_skill() { case "$1" in go-*) return 0 ;; esac; return 1; }
 
@@ -170,6 +160,8 @@ check_rule_homes() {
   awk -F '|' -v re="$ID_RE" -v ids="$WORK/ids" '
     FILENAME == ARGV[1] {
       split($0, pair, " ")
+      if (!pair[2]) print "skills/" pair[1] ": register its rule prefix in scripts/skill-prefixes.tsv"
+      if (pair[2] != "VUL" && (pair[2] in home)) print "scripts/skill-prefixes.tsv: duplicate prefix " pair[2]
       skills[pair[1]] = pair[2]
       if (pair[2] != "VUL") home[pair[2]] = pair[1]
       next

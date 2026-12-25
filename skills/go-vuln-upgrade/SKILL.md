@@ -4,12 +4,14 @@ description: Trials a Go dependency or toolchain upgrade that fixes an advisory.
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Go upgrade trials
 
 The mechanics of steps 1, 2, 3 and 6 of the `go-vuln-remediation` skill's fix ladder: moving a vulnerable Go module or standard-library toolchain to a fixed version and changing nothing else. It runs on the unit's branch and leaves the decision to ship with the user. Precedence: the shared conventions, then this skill, then `go-best-practices`. In an existing project the code is the source of truth for patterns (naming, layout) and this skill for rules.
+
+For a credible compromise, follow SEC-19 in `go-security` before running upgrade trials. Stop affected builds and publication. Check newly selected versions, replacements, tools, previous jobs and shipped artifacts separately (VUL-13). Resume trials in a clean environment with a reviewed candidate. A valid checksum or a clean symbol scan alone cannot clear the incident.
 
 ## Rules
 

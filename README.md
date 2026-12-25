@@ -1,20 +1,46 @@
 # ai.go
 
-Twenty-three Go skills share one set of conventions: eleven for writing, designing and planning Go code, and twelve that run a Go vulnerability program. All follow the open [Agent Skills](https://agentskills.io/specification) format for Claude Code, Codex, Gemini CLI and Antigravity CLI.
+Thirty-three Go skills share one set of conventions. Twenty-one cover planning, architecture, implementation and delivery. Twelve run a Go vulnerability program. All follow the open [Agent Skills](https://agentskills.io/specification) format for Claude Code, Codex, Gemini CLI and Antigravity CLI.
 
-### Go
+The collection covers all 30 skills in `ai.rs`. Each `rs-*` skill has a `go-*` counterpart. The five `engineering-*` workflows use the same suffixes under `go-*`, and `gh-working-tree` maps to `go-github-workflow`. Distinct names let both catalogs coexist. Three additional Go skills cover strategic DDD, hexagonal architecture and design patterns.
+
+### Choose a design skill
+
+| Go task | Start here | Rules |
+|---|---|---|
+| Decide which context owns an invariant, translate a partner term or model a race for the last unit | [`go-ddd`](skills/go-ddd/SKILL.md) | DDD-01…05 |
+| Trace imports and runtime calls, extract a use case or test a repository and fake against the same contract | [`go-hexagonal`](skills/go-hexagonal/SKILL.md) | HEX-01…05 |
+| Compare a Go function, struct, interface or wrapper against a named creational, structural or behavioral pattern | [`go-design-patterns`](skills/go-design-patterns/SKILL.md) | PAT-01…06 |
+| Define REST, RPC, query or async contracts, HATEOAS, conditional writes, retry behavior and compatibility | [`go-api-design`](skills/go-api-design/SKILL.md) | API-01…16 |
+
+For example, ask `$go-ddd` whether orders and inventory should share `Quantity`. Then use `$go-hexagonal` to trace the translation and `$go-design-patterns` to evaluate a query decorator. The [rule map](doc/rule-map.md) records the sources and the [Go example checks](scripts/test-go-examples.sh) exercise the shared model.
+
+### Go engineering and delivery
+
+| Skill | Loads when | Rules |
+|---|---|---|
+| [`go-prd-writer`](skills/go-prd-writer/SKILL.md) | Write a Go product brief with stable stories, acceptance criteria and dependency waves. | REQ-01…05 |
+| [`go-system-design`](skills/go-system-design/SKILL.md) | Translate the PRD into service boundaries, trust decisions, failure modes and budgets. | SYS-01…05 |
+| [`go-infrastructure-design`](skills/go-infrastructure-design/SKILL.md) | Size a Go workload, compare providers or plan recovery and infrastructure changes. | INF-01…05 |
+| [`go-spec-writer`](skills/go-spec-writer/SKILL.md) | Agree on a feature's Go contracts, test evidence, scope and phased plan. | SPC-01…05 |
+| [`go-implement-feature`](skills/go-implement-feature/SKILL.md) | Implement an agreed feature and trace each included criterion to evidence. | IMP-01…05 |
+| [`go-github-workflow`](skills/go-github-workflow/SKILL.md) | Audit or prepare Go CI, repository protection, release policy and provenance. | GIT-01…08 |
+
+For PRD work, keep the product brief, design and feature plans under `docs/plans/`. The optional [wave checker](skills/go-prd-writer/scripts/waves.go) reads the two feature tables. The [ruleset helper](skills/go-github-workflow/scripts/rulesets.go) renders proposed policies or compares selected fields against saved snapshots. Both run offline.
+
+### Go implementation and explicit workflows
 
 | Skill | Loads when | Rules |
 |---|---|---|
 | `go-best-practices` | any Go code: HTTP backends, workers, CLIs, internal libraries | BP-01…33 |
 | `go-domain` | the domain layer of a bounded context (`internal/<bc>/domain`) | DOM-01…25 |
-| `go-application` | use cases, ports, commands and read models (`internal/<bc>/application`) | APP-01…20 |
+| `go-application` | use cases, business limits, ports, commands and read models (`internal/<bc>/application`) | APP-01…21 |
 | `go-adapters` | app packages (`internal/{api,worker,cli}`, `cmd/*`): `net/http`, `pgx/v5` + `sqlc`, outbox, workers, Cobra CLI, runtime | ADP-01…31 |
-| `go-security` | authn/authz, credentials, tokens, secrets, `os.Root` files, CORS/CSRF, audit, security reviews | SEC-01…26 |
+| `go-security` | authn/authz, credentials, tokens, secrets, `os.Root` files, CORS/CSRF, audit, webhooks, threat modeling and [OWASP reviews](skills/go-security/references/checklist.md) | SEC-01…30 |
 | `go-project` | **explicit only**: scaffold a new Go module (BC packages, api/worker/cli/desktop apps, CI, Docker, `AGENTS.md`, `tools/checkrules`) | PRJ-01…15 |
 | `go-plan` | **explicit only**: plan a Go change without a PRD (blind research, agreed contracts, green phases) | PLN-01…05 |
 | `go-architecture` | **explicit only**: the module blueprint (`docs/architecture.md`): apps, bounded contexts, package graph, cross-context ports, budgets, decisions | ARC-01…14 |
-| `go-performance` | slow code, high allocations, growing memory or large binaries: budgets, `benchstat`, `pprof`, `trace`, `GOMEMLIMIT`, streaming, buffers, caches, PGO | PRF-01…13 |
+| `go-performance` | slow builds and CI, high allocations, growing memory or large binaries: budgets, `benchstat`, `pprof`, `trace`, `GOMEMLIMIT`, streaming, buffers, caches, PGO | PRF-01…16 |
 | `go-desktop` | a Wails desktop app (`cmd/desktop`, `internal/desktop`): bound services, state, IPC validation, CSP, SQLite, keychain, signed builds | DSK-01…17 |
 | `go-ui` | the frontend of a Go app (Wails webview or browser client): generated TypeScript wire types (`tygo`/Wails), API client, states, accessibility, design | UI-01…15 |
 
@@ -77,6 +103,8 @@ scripts/skill-graph.sh                           # regenerate doc/graph-eng/skil
   go run ./tools/checkrules
   go test -race ./...
 )
+go test -race skills/go-prd-writer/scripts/*.go
+go test -race skills/go-github-workflow/scripts/*.go
 scripts/test-go-examples.sh                      # compile and test Go skill examples against model/
 node --test scripts/test-ui-examples.mjs         # check client examples against generated bindings
 skills/go-project/scripts/test-scaffold.sh       # scaffold sample Go modules and run the Go gate on them
@@ -92,7 +120,7 @@ CI also generates a sample module and runs the linter and vulnerability scanner 
 - [`doc/style-guides.md`](doc/style-guides.md): Effective Go, Go Code Review Comments, Google's Go Style Guide and Go security docs, item by item, mapped to the rules.
 - [`doc/trust-audit.md`](doc/trust-audit.md): which rules a tool checks, which stay with review, and why checks come before prose.
 - [`doc/graph-eng/`](doc/graph-eng/intro.md): the skill graph (nodes, edges, invariants) and its generated view.
-- [`model/`](model/) is the tested example Go module for the `go-*` skills. It contains `sharedkernel`, `orders`, `accounts`, `inventory`, a `net/http` + Postgres `api`, the command layer of a Wails `desktop` app with its generated TypeScript types, and `tools/checkrules`.
+- [`model/`](model/) is the tested example Go module for the `go-*` skills. It contains `sharedkernel`, `orders`, `accounts`, `inventory`, a `net/http` API with in-memory test adapters, the command layer of a Wails `desktop` app with its generated TypeScript types, and `tools/checkrules`.
 - `evals/<skill>.md`: trigger, near-miss and behavior scenarios. Validate with `scripts/eval-skills.sh --check` and run them via `scripts/eval-skills.sh --run <agent-cmd>` before bumping a skill's version.
 
 ## Layout
@@ -101,6 +129,6 @@ CI also generates a sample module and runs the linter and vulnerability scanner 
 skills/<name>/   SKILL.md · references/ · assets/ · scripts/ · agents/openai.yaml (explicit-only skills)
 evals/           one file per skill
 model/           shared example Go module
-scripts/         check-skills.sh · check-frontmatter.rb · check-scaffold-ci.rb · eval-skills.sh · test-skills.sh · skill-graph.sh · install.sh · test-go-examples.sh · test-ui-examples.mjs
+scripts/         skill-prefixes.tsv · check-skills.sh · check-frontmatter.rb · check-scaffold-ci.rb · eval-skills.sh · test-skills.sh · skill-graph.sh · install.sh · test-go-examples.sh · test-ui-examples.mjs
 doc/             conventions, authoring standard, rule map, style guides, trust audit, graph-eng/
 ```

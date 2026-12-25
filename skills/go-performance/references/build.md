@@ -5,6 +5,9 @@ Release build flags, symbol retention, Profile-Guided Optimization (PGO) and bin
 Contents:
 
 - [PRF-13 Release flags, symbols and PGO](#prf-13-release-flags-symbols-and-pgo)
+- [PRF-14 Isolate build costs](#prf-14-isolate-build-costs)
+- [PRF-15 Reuse compatible work](#prf-15-reuse-compatible-work)
+- [PRF-16 Isolate integration data](#prf-16-isolate-integration-data)
 - [Pitfalls](#pitfalls)
 
 ## PRF-13 Release flags, symbols and PGO
@@ -15,7 +18,7 @@ Match build flags to the artifact kind instead of applying one flag set to every
 |---|---|---|---|
 | `-trimpath` | Always | Always | Removes local filesystem paths from binaries and stack traces; improves reproducibility |
 | `CGO_ENABLED=0` | Default (pure Go + `distroless/static:nonroot`) | CLI: `0`; Wails desktop: `1` (native webview) | Static single binary with zero libc/dynamic-linker attack surface where C interop is unused |
-| `-buildvcs=true` (default) | Keep intact | Keep intact | Embeds VCS revision and module versions so `go version -m` and `govulncheck -mode binary` verify what ships (VUL-51, SEC-19) |
+| `-buildvcs=true` (explicit) | Keep intact | Keep intact | Embeds VCS revision and module versions so `go version -m` and `govulncheck -mode binary` verify what ships (VUL-51, SEC-19) |
 | Symbols & DWARF (`-ldflags="-s -w"`) | Keep symbols/DWARF (or archive unstripped debug binary per release digest) | Strip with `-ldflags="-s -w"` after measuring | Servers need full symbol/DWARF info for `pprof`, external profilers and crash triage; CLIs and desktop installers benefit from smaller downloads |
 | PGO (`default.pgo`) | Adopt only from representative production CPU profiles | Rarely needed; measure first | Go compiles with `-pgo=auto` when `default.pgo` sits in the `main` package, giving measured inlining/devirtualization gains |
 
@@ -30,10 +33,10 @@ go build -buildvcs=false -ldflags="-s -w" -o bin/api ./cmd/api
 
 ```sh
 # Server (cmd/api): reproducible, static, buildinfo + symbols intact for pprof and govulncheck -mode binary
-CGO_ENABLED=0 go build -mod=readonly -trimpath -o bin/api ./cmd/api
+CGO_ENABLED=0 go build -mod=readonly -buildvcs=true -trimpath -o bin/api ./cmd/api
 
 # CLI (cmd/cli): static, reproducible, stripped after verifying size before/after (PRF-03)
-CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o bin/cli ./cmd/cli
+CGO_ENABLED=0 go build -mod=readonly -buildvcs=true -trimpath -ldflags="-s -w" -o bin/cli ./cmd/cli
 ```
 
 **Adopting PGO safely.**
@@ -50,6 +53,37 @@ go tool nm -size bin/cli | sort -k2 -nr | head -n 30
 ```
 
 Large binary jumps usually trace back to pulling an unused SDK/driver, reflection-heavy packages, or embedded assets (`//go:embed`). Remove unused dependencies with `go mod tidy` (SEC-19) before reaching for compression tools like UPX (which hurt startup time and trigger antivirus false positives on desktop builds).
+
+## PRF-14 Isolate build costs
+
+**Bad** — Compare a cold CI run that downloads modules and starts Postgres with a local cached `go test` result. Remove the race detector to save time.
+
+**Good** — Fix the revision, toolchain, machine, target and flags. Time module download separately. Use a fresh temporary build cache for the cold run, then repeat with the same directory for a warm run. Keep the user's caches intact.
+
+```sh
+(
+  set -e
+  export GOCACHE="$(mktemp -d)"
+  time go mod download
+  time go build -mod=readonly ./...
+  time go build -mod=readonly ./...
+  time go test -race -count=1 -json ./... > "$GOCACHE/test-events.json"
+)
+```
+
+Use the JSON package and test events to locate the long pole. Concurrent package durations overlap. A race build has a different cache footprint. Measure a second race pass separately and report real elapsed time.
+
+## PRF-15 Reuse compatible work
+
+**Bad** — Restore an untrusted fork's build outputs into a release job, run `go clean -cache` before every test or skip a required check on a path filter.
+
+**Good** — Separate module downloads (`GOMODCACHE`) from compiled artifacts (`GOCACHE`). Scope restored entries by trust, OS, architecture, toolchain, module inputs, build tags and instrumentation. Include the C toolchain and native inputs for cgo. Keep credential-bearing files out. Reuse compilation across steps. Force `-count=1` for integration tests whose external state can change. Verify that expected jobs still report on each required event (`go-github-workflow`).
+
+## PRF-16 Isolate integration data
+
+**Bad** — All packages truncate the same orders table. A setup query changes `search_path` on one connection and the next call borrows another.
+
+**Good** — Share a disposable Postgres server only after measuring startup cost. Allocate a unique database per concurrently running fixture. Configure the whole pool for that database. Budget the sum of concurrent pool limits and leave room for setup and cleanup. Register cleanup with `t.Cleanup` so workers drain before pool close and database removal. Use transaction rollback only when all code under test uses that transaction. Run parallel fixtures using the same order ID and different owners and confirm isolation, including after a failed write.
 
 ## Pitfalls
 

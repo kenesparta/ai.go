@@ -13,6 +13,16 @@ Every rule the Go skills contain, with its **one home** and its **source**.
 - `DDD:` Domain-Driven Design and hexagonal architecture invariants ported from `ai.rs`
 - `TA:` [trust-audit.md](trust-audit.md) deterministic checks (`golangci-lint`, `tools/checkrules`, CI)
 - `VP:` Go vulnerability program (`govulncheck`, `osv-scanner`, OpenVEX, `go version -m`)
+- `ENG` — Go adaptation of the five engineering workflows in `ai.rs`, conventions §2.
+- `SRE` — [Implementing SLOs](https://sre.google/workbook/implementing-slos/) and [Handling Overload](https://sre.google/sre-book/handling-overload/).
+- `OWASP:` [Web Top 10](https://owasp.org/Top10/2025/), [API Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/), [threat modeling](https://owasp.org/www-community/Threat_Modeling), [storage](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html) and [logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+- `HOOK:` [Go HMAC](https://pkg.go.dev/crypto/hmac), [webhook validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) and [signed timestamps](https://docs.stripe.com/webhooks#preventing-replay-attacks)
+- `GH:` [GitHub Actions security](https://docs.github.com/en/actions/reference/security/secure-use), [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) and [OWASP CI/CD](https://cheatsheetseries.owasp.org/cheatsheets/CI_CD_Security_Cheat_Sheet.html), adapted from `ai.rs`’s `gh-working-tree`
+- `GODESIGN` — [Clean Architecture in Go](https://threedots.tech/post/introducing-clean-architecture/), [DDD and CQRS in Go](https://threedots.tech/post/ddd-cqrs-clean-architecture-combined/) and [Repository pattern in Go](https://threedots.tech/post/repository-pattern-in-go/). Use this repo's application-owned ports.
+- `GOF` — [Refactoring.Guru's Go catalog](https://refactoring.guru/design-patterns/go), including [Factory Method](https://refactoring.guru/design-patterns/factory-method/go/example), [Strategy](https://refactoring.guru/design-patterns/strategy/go/example) and [Decorator](https://refactoring.guru/design-patterns/decorator/go/example). The examples here use the local Go model.
+- `GOCMD` — [Go build, test and cache behavior](https://pkg.go.dev/cmd/go) and [module checksums](https://go.dev/ref/mod#go-sum-files).
+
+**Go skill comparisons.** The [Go design-patterns skill](https://github.com/eduardo-sl/go-agent-skills/blob/main/skills/%28architecture%29/go-design-patterns/SKILL.md), [Go security skill](https://github.com/samber/cc-skills-golang/blob/main/skills/golang-security/SKILL.md) and [hexagonal-go examples](https://github.com/Remy349/skills#readme) informed the coverage review. Local rules keep consumer-owned application interfaces, the module layout in [conventions §2](conventions.md#2-module-layout) and the shared Go examples in [authoring §6](authoring.md#6-shared-example-model).
 
 Rule IDs are stable. Never renumber them; mark retired ones in [§8](#8-retired-and-dropped).
 
@@ -31,6 +41,16 @@ Contents:
 11. [go-ui (UI)](#11-go-ui-ui)
 12. [go-architecture (ARC)](#12-go-architecture-arc)
 13. [go-vuln-* (VUL)](#13-go-vuln--vul)
+14. [go-api-design (API)](#14-go-api-design-api)
+15. [go-ddd (DDD)](#15-go-ddd-ddd)
+16. [go-hexagonal (HEX)](#16-go-hexagonal-hex)
+17. [go-design-patterns (PAT)](#17-go-design-patterns-pat)
+18. [go-prd-writer (REQ)](#18-go-prd-writer-req)
+19. [go-system-design (SYS)](#19-go-system-design-sys)
+20. [go-infrastructure-design (INF)](#20-go-infrastructure-design-inf)
+21. [go-spec-writer (SPC)](#21-go-spec-writer-spc)
+22. [go-implement-feature (IMP)](#22-go-implement-feature-imp)
+23. [go-github-workflow (GIT)](#23-go-github-workflow-git)
 
 ---
 
@@ -90,7 +110,7 @@ Applies to `internal/<bc>/domain` and `internal/sharedkernel`.
 
 | ID | Rule | Source |
 |---|---|---|
-| DOM-01 | The domain depends only on pure stdlib packages and allowed pure domain deps (conventions §2): no `encoding/json` tags, `net/http`, `database/sql`, `pgx`, `log/slog`, `os` or `unsafe`. It never imports `application` (`depguard`, `tools/checkrules`). | DDD · TA |
+| DOM-01 | The domain depends only on pure stdlib packages and allowed pure domain deps (conventions §2): no `encoding/json` tags, `net/http`, `database/sql`, `pgx`, `log/slog` logging (SEC-13 permits redaction), `os` or `unsafe`. It never imports `application` (`depguard`, `tools/checkrules`). | DDD · TA |
 | DOM-02 | A VO is a struct with unexported field(s), `IsZero() bool`, and validating constructors (`Parse<VO>` / `New<VO>`) returning `ValidationError`. Reject zero VOs wherever a value is required. | DDD · GSG |
 | DOM-03 | The VO constructor normalizes (trim, case, canonical form), so equal values compare equal with `==`. | DDD |
 | DOM-04 | VO constructors enforce structural invariants only. Policy rules that may tighten go in the creation path, and tightening a structural rule needs a data migration. | DDD |
@@ -142,6 +162,7 @@ Applies to `internal/<bc>/application`.
 | APP-18 | Clients send intents, never state. A command names the change; a use case never builds or saves an aggregate from client-supplied state. | DDD |
 | APP-19 | A staff-only command carries `sharedkernel.Staff`, built only by `sharedkernel.NewStaff(actor)` after the role check, and the use case rejects `cmd.Actor.IsZero()`. | DDD · GSEC |
 | APP-20 | A step driven by messages or retries is idempotent: when the aggregate is already in the target state, return an already-applied outcome with no write and no event. | DDD |
+| APP-21 | Reserve scarce or paid work atomically across entry points and replicas. Count batch units, deduplicate retries and test the last slot under contention. | OWASP · APP-14 · API-10 |
 
 ## 4. go-adapters (ADP)
 
@@ -179,7 +200,7 @@ Applies to `internal/{api,worker,cli}` and `cmd/*`: `net/http`, `pgx/v5` + `sqlc
 | ADP-24 | Config comes from environment variables over an optional file. Decode external files into an unvalidated `rawConfig` (checking schema `version` first) and validate at startup. No cwd-relative paths (`forbidigo`); ship a valid example config. | GSEC · TA |
 | ADP-25 | One `log/slog` logger configured in `main`. An outermost access-log middleware records method, path without query string, status, latency and request ID. Keep liveness separate from readiness. | EG · GSEC |
 | ADP-26 | Shut down gracefully on `os.Interrupt` and `syscall.SIGTERM` via `signal.NotifyContext` and `srv.Shutdown` with a bounded deadline (api and worker) (`forbidigo`). | EG · TA |
-| ADP-27 | Use one shared `*http.Client` with explicit timeouts (`noctx`, `forbidigo` banning `http.DefaultClient`/`http.Get`). Retry only idempotent calls with bounded backoff and jitter. | GSEC · TA |
+| ADP-27 | Use one shared `*http.Client` with explicit timeouts (`noctx`, `forbidigo` banning `http.DefaultClient`/`http.Get`). Reject redirects by default and check status, media type and bounded decoded bytes. Retry only transient failures of idempotent calls with bounded backoff and jitter. | [net/http](https://pkg.go.dev/net/http#Client) · [io.LimitReader](https://pkg.go.dev/io#LimitReader) · GSEC · TA |
 | **Errors on the wire** | | |
 | ADP-28 | Error bodies are RFC 9457 problem details (`application/problem+json`) with extension members `code` (from `<Agg>Error.Code()`) and, on 422, `fields`. Clients key on `code`; never derive `code` from `err.Error()`. | DDD |
 | ADP-29 | Request-to-Command conversion validates every field and collects all `[]ValidationError`; the 422 returns every field failure. VOs still fail fast individually. | DDD |
@@ -203,7 +224,7 @@ Owns security-specific components. Its review checklist cites other skills' IDs:
 | **Credentials** | | |
 | SEC-07 | Hash passwords with Argon2id (`golang.org/x/crypto/argon2`, `IDKey`, `crypto/rand` salt) or bcrypt (cost ≥ 10), honoring context cancellation and concurrency bounds. Enforce NIST SP 800-63B length-based policy on the server before hashing. | GSEC |
 | SEC-08 | Never derive a credential from identifiers or personal data. Generate random one-time credentials with `crypto/rand` (`gosec` G404) and force rotation. | CRC · GSEC · TA |
-| SEC-09 | Login responds identically and performs the same work for every failure (verify a real dummy hash for unknown users using `crypto/subtle.ConstantTimeCompare`). Rate-limit per IP and per account with a hard cap on active keys (429). A hasher error is 500. | GSEC |
+| SEC-09 | Use uniform responses and comparable work for login and recovery. Verify a dummy hash for unknown logins and map hasher errors to 500. Require equivalent factors on all login paths and count each attempt in a batch against bounded IP and account limits (429). | GSEC · OWASP |
 | SEC-10 | JWT verification pins allowed algorithms (`jwt.WithValidMethods`), requires `exp` and `sub` (plus `iss`/`aud` across services), and rejects short secrets (<32 random bytes) or sample placeholders at startup. | GSEC |
 | SEC-11 | Logout revokes server-side via a `jti` store on the verification path that fails closed and retains revocations throughout the token acceptance window. Otherwise document that logout is client-side only. | GSEC |
 | **Secrets and data** | | |
@@ -225,6 +246,10 @@ Owns security-specific components. Its review checklist cites other skills' IDs:
 | SEC-24 | *Only when the API sets cookies:* auth cookies are `HttpOnly; Secure; SameSite=Lax` (or `Strict`), protected with `http.NewCrossOriginProtection()` (Go 1.25+), set by the server and revoked on logout. | GSEC |
 | SEC-25 | *Only with OAuth:* `state` (and PKCE verifier) live in `HttpOnly; Secure` cookies checked on callback; expire both cookies on consumed callbacks even on failure. Link OAuth identity to an existing account only after proving control, never by email match alone. | GSEC |
 | SEC-26 | *Only when needed:* audit records are append-only, written in the same transaction as the change (never after response), include rejected authorization attempts, and name subjects by ID, not PII. | GSEC |
+| SEC-27 | Minimize sensitive copies, separate storage and key privileges, and verify expiry for exports, caches and backups. | OWASP |
+| SEC-28 | Verify bounded original webhook bytes, signed freshness when supported, and sender authority before dispatch. Deduplicate effects durably. | HOOK · APP-20 · ADP-31 |
+| SEC-29 | Test delivery of redacted security alerts to a designated responder. | OWASP |
+| SEC-30 | Trace trust boundaries to assets, actors, abuse cases, controls, negative tests and residual risk. Distinguish missing evidence from failures. | OWASP |
 
 ## 6. go-project (PRJ)
 
@@ -239,7 +264,7 @@ A procedure (workflow steps), explicit-only. The rules below describe what it ge
 | PRJ-05 | Supply-chain & vulnerability baseline: `govulncheck` and `gosec` in CI, `depguard` banning deprecated/mocking/unsafe packages, and optional `osv-scanner.toml` ready for `go-vuln-onboarding`. | GSEC · VP |
 | PRJ-06 | BC packages (`internal/<bc>/{domain,application}`) have zero infrastructure imports, enforced by `depguard` and `tools/checkrules`. | DDD · TA |
 | PRJ-07 | No empty packages: add a BC or app package only when it has code (`tools/checkrules`). | GLAY · TA |
-| PRJ-08 | GitHub Actions run `gofmt -l`, `go vet`, `golangci-lint run`, `go run ./tools/checkrules`, applied-migrations check (ADP-18), `go test -race ./...`, `govulncheck ./...`, frontend binding drift + npm checks when present, and a weekly schedule (fuzz smoke + `govulncheck`), with read-only permissions and concurrency cancel. | TA · GSEC |
+| PRJ-08 | GitHub Actions pinned by full commit run on PRs and merge groups with `gofmt -l`, `go vet`, `golangci-lint run`, `go run ./tools/checkrules`, applied-migrations check (ADP-18), `go test -race ./...`, `govulncheck ./...`, frontend binding drift + npm checks when present, and a weekly schedule (fuzz smoke + `govulncheck`), with read-only permissions and concurrency cancel. | TA · GSEC · GH |
 | PRJ-09 | Dockerfile: multi-stage (`golang` builder with `CGO_ENABLED=0 -trimpath` → non-root `distroless/static:nonroot`), no baked secrets, `.dockerignore`. Compose: pinned images, named volumes, ports bound to `127.0.0.1`. | GSEC |
 | PRJ-10 | Generate `AGENTS.md` (commands, layout, key rules, docs map, markdown allowlist enforced by `tools/checkrules`, and a check-first corrections rule), `CLAUDE.md` importing `@AGENTS.md`, and `tools/checkrules`. | TA |
 | PRJ-11 | App types: `api` (`net/http` + `pgx/v5` + `sqlc` + migrations), `worker`, `cli` (Cobra), `desktop` (Wails). Each is `internal/<name>` + thin `cmd/<name>/main.go`. | GLAY · DDD |
@@ -286,16 +311,19 @@ Applies to code whose CPU time, allocations, GC overhead, peak memory or binary 
 | **Defaults while writing** | | |
 | PRF-04 | Lock the size of every type held in bulk (`reflect.TypeOf(T{}).Size()`) and order struct fields to avoid wasted alignment padding (`govet` fieldalignment). | GDIAG |
 | PRF-05 | Stream instead of collecting (`pgx.Rows`, `bufio.Scanner`, `csv.Writer`), and bound physical records and bytes per record independently of distinct keys. Reject truncated records at the `LimitReader` boundary. | ADP-03 · APP-16 · GDIAG |
-| PRF-06 | Reuse buffers in loops (`bytes.Buffer` / `strings.Builder` with `Reset()`, `strconv.AppendInt`) instead of `fmt.Sprintf` per item; preallocate slices and maps (`make([]T, 0, n)`) when size is known. | GDIAG · EG |
+| PRF-06 | Reuse buffers in loops ([`bytes.Buffer.Reset`](https://pkg.go.dev/bytes#Buffer.Reset), avoid relying on [`strings.Builder.Reset`](https://go.dev/src/strings/builder.go) to keep capacity, `strconv.AppendInt`) instead of `fmt.Sprintf` per item; preallocate slices and maps (`make([]T, 0, n)`) when size is known. | GDIAG · EG |
 | PRF-07 | Buffer file and socket I/O (`bufio.Reader`/`bufio.Writer`), flush and check `Flush()`/`Close()` errors before returning, and always close HTTP response bodies (`bodyclose`). | GDIAG · TA |
 | PRF-10 | Pick the data structure for the access pattern: `map[K]struct{}` for repeated membership, ring buffer / slice queue (nil popped pointers so GC can collect them!), streamed queries or keyset pagination instead of `OFFSET` loops. | APP-16 · GDIAG |
 | **Growth in long-running processes** | | |
 | PRF-08 | Every cache and map keyed by external input has a hard entry cap, TTL/eviction policy (preserving live rate limits), a key carrying every scope (tenant/owner), singleflight coalescing (`singleflight.Group`) or stale rejection, read-start freshness, and a measurement justifying it. | APP-06 · GDIAG |
 | PRF-09 | Bounded memory per connection: cap concurrent handlers/workers, bound request and frame buffers (`http.MaxBytesReader`, pooled buffers sized to need), and check goroutine counts so idle connections never leak goroutines. | BP-13 · GDIAG |
-| PRF-11 | Reduce GC scan and heap overhead cheapest step first: avoid pointer-heavy slices when flat value structs work, shrink oversized backing arrays (`slices.Clip`), intern/pool (`sync.Pool`, resetting and capping returned buffers) only after a heap profile. | GDIAG |
+| PRF-11 | Reduce GC scan and heap overhead cheapest step first: avoid pointer-heavy slices when flat value structs work, copy live values when oversized backing storage matters ([`slices.Clip`](https://pkg.go.dev/slices#Clip) keeps the array), intern/pool (`sync.Pool`, resetting and capping returned buffers) only after a heap profile. | GDIAG |
 | PRF-12 | Compare live heap (`pprof` `inuse_space`), goroutine profiles and container RSS over a soak before tuning GC: growing `inuse_space` or goroutines is a leak; flat heap with high GC CPU or OOM spikes is tuned with `GOMEMLIMIT` (~80–90% of container memory limit) and `GOGC` (`go.dev/doc/gc-guide`). Keep changes only with numbers. | GDIAG |
 | **Build** | | |
 | PRF-13 | Release builds use `-trimpath` and `CGO_ENABLED=0` where possible; servers keep symbols/DWARF (or store debug symbols separately) for `pprof` and adopt PGO (`default.pgo`) only from representative production CPU profiles; CLIs and desktop builds may strip with `-ldflags="-s -w"` and measure binary size. | GDIAG · SEC-19 |
+| PRF-14 | Compare cold and warm build costs and attribute download, compile, link, test and service startup time. | GOCMD · PRF-02 |
+| PRF-15 | Reuse compatible trusted caches without dropping checks. Distinguish cached results from fresh runs. | GOCMD · GH |
+| PRF-16 | Share a test server only for measured startup cost. Isolate data and pools, bound concurrency and verify cleanup. | TC · BP-25 |
 
 ## 10. go-desktop (DSK)
 
@@ -389,7 +417,7 @@ The vulnerability family shares one prefix, so each row names its **home**: the 
 | VUL-03 | go-vuln-program | Refresh against `vuln.go.dev`, rescan at `HEAD` (`govulncheck ./...`, `osv-scanner`), compare with the ledger and read units, cases and deployment records changed since the last report. Reopen due or invalidated decisions even for silent scanners. Distinguish source regressions from deployment rollbacks. | VP · GSEC |
 | VUL-04 | go-vuln-program | The agent prepares decisions and people make them: accepting a risk, setting the SLA policy and changing scope are asked for, with the case or unit file supporting each. | VP |
 | **Ledger** | | | |
-| VUL-05 | go-vuln-ledger | One row per advisory, module and location: `GO-YYYY-NNNN`, `GHSA-` and `CVE-` aliases of one advisory merge into one row, including overlap through aliases alone. Code and secret rows use stable, non-sensitive occurrence IDs (`gosec:G304#id`). | VP · GSEC · TA |
+| VUL-05 | go-vuln-ledger | One row per advisory, module and location: `GO-YYYY-NNNN`, `GHSA-` and `CVE-` aliases of one advisory merge into one row, including overlap through aliases alone. Code and secret rows use stable, non-sensitive occurrence IDs (`gosec:G304#id`). Keep OWASP and ASVS labels in `note` across reimports. The ledger check rejects recognized classification IDs in identity fields. | VP · GSEC · TA · OWASP |
 | VUL-06 | go-vuln-ledger | Use the closed status set. `affected` needs a priority. `in-progress` and `fixed-pending-deploy` need priority and unit. `fixed` needs unit. `accepted` needs case and review date. `false-positive` and `not-affected` need unit or case. `not-affected` also needs a VEX justification and a review date for an inline mitigation (`check-ledger.sh`). | VP · TA |
 | VUL-07 | go-vuln-ledger | Every advisory ignore (`osv-scanner.toml`, `docs/security/govulncheck-ignore.toml`) matches a `go.mod` ledger row that is `not-affected`, `accepted` or `false-positive` with no review due yet, cites the matching case or unit in its `reason`, and its supporting file exists (`check-ledger.sh`). | VP · TA |
 | VUL-08 | go-vuln-ledger | `first_seen` is the date of the first scan that reported the finding. Keep the earliest known date and reject future dates. Re-imports, alias merges and version bumps leaving the advisory open keep it (`check-ledger.sh`). | VP · TA |
@@ -448,3 +476,120 @@ The vulnerability family shares one prefix, so each row names its **home**: the 
 | VUL-51 | go-vuln-onboarding | Build release binaries with embedded Go buildinfo intact (`-buildvcs=true`, no stripping of buildinfo) so `go version -m` and `govulncheck -mode binary` inspect what ships, or publish a CycloneDX/SPDX SBOM from the same `go.mod`/`go.sum`. | VP · GSEC |
 | VUL-52 | go-vuln-onboarding | Maintain explicit vulnerability policy files (`osv-scanner.toml` and/or `docs/security/govulncheck-ignore.toml`) where every ignore is a structured table (`{ id, reason }` / `[[IgnoredVulns]]`) citing its `C-NNNN` or `U-NNNN`, paired with `gosec` and `GOSUMDB` verification. | VP · PRJ-05 · TA |
 | VUL-53 | go-vuln-onboarding | `policy.md` lists every shipped artifact with its release command, builder host, `./cmd/<app>` path, `GOOS`/`GOARCH`, `CGO_ENABLED`, `-tags`, exposure class and environments, because exploitability and priority are judged per artifact. | VP |
+
+## 14. go-api-design (API)
+
+Owns service contracts at Go app boundaries. Handlers and persistence belong to `go-adapters`.
+
+| ID | Rule | Source |
+|---|---|---|
+| API-01 | Select resource HTTP, typed RPC, a projection or async delivery per boundary. Express decisions in plain Go and isolate transport concerns in the app. | DDD · ADP-02 |
+| API-02 | Start resource HTTP at Level 2. Use Level 3 when clients need to discover allowed actions or navigate results. | [Richardson Maturity Model](https://martinfowler.com/articles/richardsonMaturityModel.html) |
+| API-03 | Derive templates, methods, typed ID expansion, discovery and registration from one route catalog. Include implicit HEAD in ServeMux tests. | [Go routing](https://go.dev/blog/routing-enhancements) · ADP-08 · ADP-09 |
+| API-04 | Map lifecycle intents to subordinate resources under opaque aggregate IDs. | DOM-07 · DOM-20 · APP-18 |
+| API-05 | Embed owned snapshots, refer to independent resources by ID and use summary projections for lists. | APP-04 · ADP-15 |
+| API-06 | Filter actions by current role, ownership and state with exhaustive switches and fail-closed handling for unknown values. | DOM-08 · SEC-04 · SEC-06 |
+| API-07 | Give actions stable relation identifiers, explicit methods and deterministic order. Test the generated targets against the real router. | [IANA relations](https://www.iana.org/assignments/link-relations/) · ADP-09 |
+| API-08 | Keep links reachable and free of sensitive data. Prefer Link headers for navigation on lists and downloads. | [RFC 8288](https://www.rfc-editor.org/rfc/rfc8288.html) · SEC-14 |
+| API-09 | Authorize first, scope validators to the selected representation, revalidate reads and guard conditional writes atomically. | [RFC 9110 §13](https://www.rfc-editor.org/rfc/rfc9110.html#section-13) · [RFC 6585 §3](https://www.rfc-editor.org/rfc/rfc6585.html#section-3) · APP-05 |
+| API-10 | Persist a bounded caller- and target-scoped idempotency key with a fingerprint and outcome atomically. Reauthorize replay and document conflict and expiry. | [Safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) · conventions §6 |
+| API-11 | Return 202 after durable acceptance with a scoped status resource and retry guidance. Define completion, failure and any push delivery. | [RFC 9110 §15.3.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3) · ADP-20 |
+| API-12 | Bind opaque cursors to caller and query with a stable tie-breaker when keyset pagination is warranted. | [AIP-158](https://google.aip.dev/158) · APP-16 · ADP-14 |
+| API-13 | Test the contract against actual Go routes and reconcile advertised and deployed surfaces per audience. | [OWASP API9](https://owasp.org/API-Security/editions/2023/en/0x11-t10/) · ADP-28 |
+| API-14 | Test compatible additions with old clients and version breaking changes explicitly. | [AIP-180](https://google.aip.dev/180) |
+| API-15 | Announce deprecation, successor and retirement separately and verify removal across every deployment. | [RFC 9745](https://www.rfc-editor.org/rfc/rfc9745.html) · [RFC 8594](https://www.rfc-editor.org/rfc/rfc8594.html) |
+| API-16 | Bound total work and authorize items and fields on batch and flexible-query surfaces. Correlate results and specify atomicity. | [OWASP API1, API3, API4](https://owasp.org/API-Security/editions/2023/en/0x11-t10/) · ADP-03 |
+
+## 15. go-ddd (DDD)
+
+| ID | Rule | Source |
+|---|---|---|
+| DDD-01 | Discover each disputed term with a successful and rejected business example in the caller's language. | GODESIGN · ARC-05 |
+| DDD-02 | Map the upstream authority, downstream translation, missing values and freshness before sharing a type. | GODESIGN · DOM-24 |
+| DDD-03 | Prove a consistency boundary with conflicting commands and the invariant after either commits. | GODESIGN · DOM-13 |
+| DDD-04 | Specify timeout, retry and late results across contexts. Distinguish a query, commitment and fact. | APP-14 · APP-20 · ARC-08 |
+| DDD-05 | Check a boundary migration against producers, stored values, replay cases and consumers before retiring a translation. | GODESIGN · DOM-04 · API-14 |
+
+## 16. go-hexagonal (HEX)
+
+| ID | Rule | Source |
+|---|---|---|
+| HEX-01 | Trace calls and imports separately. Guard local core dependencies including sharedkernel, grouped contexts and infrastructure subpackages with `tools/checkrules`. | GODESIGN · GLAY · TA |
+| HEX-02 | Trace each driver to an entry point and each effect to its consumer port and concrete wiring. | GODESIGN · APP-01 · APP-17 |
+| HEX-03 | Track authority, scope, cancellation, transaction and resource ownership and errors at each crossing. | APP-06 · BP-14 · ADP-11 |
+| HEX-04 | Apply the same behavioral contract to interchangeable implementations, including adverse paths. | GODESIGN · APP-15 · TC |
+| HEX-05 | Characterize one operation, switch one writer at the composition root and verify parity before removing the old path. | GODESIGN · PLN-03 |
+
+## 17. go-design-patterns (PAT)
+
+| ID | Rule | Source |
+|---|---|---|
+| PAT-01 | Compare the actual variation and cost of a pattern with a direct Go implementation. | GOF · BP-21 |
+| PAT-02 | Separate valid construction, optional settings and resource lifetime. | GOF · ADP-22 |
+| PAT-03 | Pass a typed function for one varying algorithm. Select the policy outside the loop. | GOF · EG · BP-22 |
+| PAT-04 | Translate with adapters and preserve behavior with decorators. Review promoted methods for policy bypass. | GOF · EG |
+| PAT-05 | Verify middleware entry, refusal and unwind order, including short circuits. | GOF · SEC-04 |
+| PAT-06 | Preserve closed lifecycles and durable delivery when selecting State, Command or Observer. | GOF · DOM-19 · DOM-20 · ADP-31 |
+
+## 18. go-prd-writer (REQ)
+
+| ID | Rule | Source |
+|---|---|---|
+| REQ-01 | Capture the actor, outcome, product constraints and unknowns of the Go brief before choosing implementation details. | ENG |
+| REQ-02 | Preserve IDs and trace every story to a feature or an agreed deferral in both directions. | ENG |
+| REQ-03 | Give stories observable acceptance criteria and consumed data integration criteria, including misuse and failure. | ENG · SEC-04 |
+| REQ-04 | Generate dependency order, execution waves and diagram from one acyclic graph, serializing shared foundations (`scripts/waves.go`). | ENG |
+| REQ-05 | Confirm scope, validate the eleven PRD sections and distinguish accepted questions from answers. | ENG |
+
+## 19. go-system-design (SYS)
+
+| ID | Rule | Source |
+|---|---|---|
+| SYS-01 | Base system decisions on the selected PRD and verified project constraints with explicit origins. | ENG · ARC-02 |
+| SYS-02 | Assign each feature one owner and trace critical journeys through data authority, retries and failure. | ENG · DDD |
+| SYS-03 | Connect trust boundaries to safe failure, detection and negative tests. | ENG · [OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) |
+| SYS-04 | Map each quality requirement to a decision, measurable target and verification method or open question. | ENG · SRE · ARC-09 |
+| SYS-05 | Supersede design decisions by ID and reconcile downstream graph, contract and test changes. | ENG · ARC-13 |
+
+## 20. go-infrastructure-design (INF)
+
+| ID | Rule | Source |
+|---|---|---|
+| INF-01 | Trace a Go workload to its durable effect, distinguishing deployed evidence from proposals. | ENG |
+| INF-02 | Check peak resource use including overlap, backlog and failure against shared budgets. | ENG · SRE · PRF-01 |
+| INF-03 | Require measured restoration and replay evidence before claiming a recovery objective. | ENG · SRE |
+| INF-04 | Compare providers on the same workload and verify location, limits and price assumptions. | ENG |
+| INF-05 | Map infrastructure ownership, preview and reversible migration steps, keeping live changes separately authorized. | ENG |
+
+## 21. go-spec-writer (SPC)
+
+| ID | Rule | Source |
+|---|---|---|
+| SPC-01 | Resolve the exact feature, current decisions and any existing spec or plan by stable ID. | ENG · ARC-13 |
+| SPC-02 | Partition all criteria by agreed scope and verify each required provider capability in code. | ENG |
+| SPC-03 | Agree on Go contracts before writing the feature pair and preserve existing work. | ENG · PLN-02 |
+| SPC-04 | Map Included criteria and security decisions to named tests in the phase implementing them. | ENG · PLN-03 · BP-23 |
+| SPC-05 | Batch only approved features from one wave and isolate conflicting work. | ENG · REQ-04 |
+
+## 22. go-implement-feature (IMP)
+
+| ID | Rule | Source |
+|---|---|---|
+| IMP-01 | Compare the current PRD, decisions, dependencies and test expectations with the agreed scope before editing. | ENG · SPC-02 |
+| IMP-02 | Reconcile phase progress against history and pending work in the requested commit mode. | ENG · PLN-04 |
+| IMP-03 | Validate each isolated phase with the Go gate and distinguish regressions, baseline failures and skipped checks. | ENG · PLN-03 · TA |
+| IMP-04 | Preserve unrelated changes and limit commits and publication to the authorized verified range. | ENG |
+| IMP-05 | Verify the final tree and report each Included criterion and required security check from executed evidence. | ENG · BP-25 |
+
+## 23. go-github-workflow (GIT)
+
+| ID | Rule | Source |
+|---|---|---|
+| GIT-01 | Scope a GitHub review to the verified upstream and record verified, missing and unknown evidence. Keep audits read-only. | GH |
+| GIT-02 | Preserve existing templates and Go checks and stage changes on a topic branch with one publisher per event. | GH · PRJ-12 |
+| GIT-03 | Isolate untrusted checks with read-only jobs, pinned actions and no secrets. Treat PR metadata as data. | GH |
+| GIT-04 | Protect the actual default branch with PRs and observed check names bound to their apps, including merge queues. Preserve stricter review controls. | GH |
+| GIT-05 | Separate tag creation authority from no-bypass update and deletion restrictions. Restrict publication credentials to the protected release environment. | GH |
+| GIT-06 | Verify the exact tag object, reviewed commit, required signatures, ancestry and Go gates before building release artifacts. | GH · PRJ-12 |
+| GIT-07 | Bind Go artifacts to a trusted builder and revision. Verify digests and assets before publishing an immutable release with isolated permissions. | GH · VUL-51 |
+| GIT-08 | Reconcile publication and deployment separately after failures. Never move tags or rebuild a rollback target. | GH |

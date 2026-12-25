@@ -10,12 +10,13 @@ Invoke with `/go-plan` in Claude Code and Antigravity, or `$go-plan` in Codex. I
 5. "/go-plan plan a change to the Go `OrderQueries` port in our existing module without a PRD."
 
 ## Near miss
-1. "Write a PRD or feature spec for FR-0003 from the product requirements." → none
+1. "Write the feature spec for FR-0003 in our Go app from the product requirements." → go-spec-writer
 2. "Scaffold a new Go module with an api and a worker." → none (go-project loads only when invoked by name)
 3. "Just fix this golangci-lint warning in `internal/orders/application/usecases.go`." → go-best-practices
 4. "Implement the Postgres repository for `OrderRepository` in `internal/api/pgstore`." → go-adapters
 5. "Blueprint a new Go module for a shop with orders and inventory before we scaffold it." → none (go-architecture loads only when invoked by name)
 6. "Review the `CancelOrder` use case and its `OrderRepository` port." → go-application
+7. "Implement FR-0003 from its agreed spec and plan in our Go module." → go-implement-feature
 
 ## Behavior
 

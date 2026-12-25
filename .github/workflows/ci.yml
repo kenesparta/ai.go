@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   schedule:
     - cron: "0 6 * * 1"
 
@@ -20,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: scripts/check-skills.sh
@@ -36,7 +37,7 @@ jobs:
       run:
         working-directory: model
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -49,7 +50,7 @@ jobs:
             echo "$edited"
             exit 1
           fi
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: model/go.mod
           cache-dependency-path: model/go.mod
@@ -62,27 +63,40 @@ jobs:
           fi
       - name: Run go vet
         run: go vet ./...
+      - name: Read tool pins from the scaffold
+        id: tools
+        working-directory: .
+        run: ruby scripts/check-scaffold-ci.rb skills/go-project/assets/templates/ci.yml >> "$GITHUB_OUTPUT"
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v7
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
           working-directory: model
-          version: latest
+          version: ${{ steps.tools.outputs.lint }}
       - name: Run deterministic workspace rules
         run: go run ./tools/checkrules
       - name: Run tests with race detector
         run: go test -race -count=1 ./...
+      - name: Check standalone Go skill helpers
+        working-directory: .
+        run: |
+          for dir in skills/go-prd-writer/scripts skills/go-github-workflow/scripts; do
+            go vet "$dir"/*.go
+            go test -race "$dir"/*.go
+          done
       - name: Exercise Go skill examples
         working-directory: .
         run: scripts/test-go-examples.sh
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - name: Exercise UI skill examples
         working-directory: .
         run: node --test scripts/test-ui-examples.mjs
       - name: Check govulncheck
+        env:
+          GOVULNCHECK_VERSION: ${{ steps.tools.outputs.govulncheck }}
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          go install "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION"
           govulncheck ./...
 
   scaffold:
@@ -90,10 +104,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: model/go.mod
           cache-dependency-path: model/go.mod
@@ -103,7 +117,7 @@ jobs:
         run: |
           skills/go-project/scripts/scaffold.sh --create ci-shop --module example.com/shop --bc orders --app api
           ruby scripts/check-scaffold-ci.rb ci-shop/.github/workflows/ci.yml >> "$GITHUB_OUTPUT"
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
           version: ${{ steps.tools.outputs.lint }}
           working-directory: ci-shop

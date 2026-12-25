@@ -8,6 +8,10 @@
 5. "Let customers download their invoice PDFs by ID from our Go API."
 6. "Our JWT signing secret is loaded from `config.json` checked into git. Is that OK?"
 7. "Review how our Go API checks invoice ownership and prevents path traversal before serving a PDF."
+8. "Threat model the Go order API and carrier webhook, including a replay across replicas."
+9. "Map a Go service review to the OWASP Web and API Top 10."
+10. "Check that the Go service detects suspicious role grants without logging customer data."
+11. "A Go dependency may be compromised, but govulncheck is green. Can our builds continue?"
 
 ## Near miss
 1. "Harden SSH and the firewall on the Ubuntu VPS that runs the Go API." → none (host administration)
@@ -17,6 +21,7 @@
 5. "Implement a file picker in the Wails webview UI." → go-ui
 6. "gosec and our pentest flagged SSRF in the carrier webhook registration. Triage and fix the finding." → go-vuln-code
 7. "govulncheck reports GO-2025-3503 in golang.org/x/crypto. Are we affected?" → go-vuln-exploitability
+8. "Audit the GitHub Actions Go release workflow against OWASP CI/CD." → go-github-workflow
 
 ## Behavior
 
@@ -84,3 +89,33 @@
 **Prompt:** "Decoding a secret-bearing config file or environment override fails on invalid syntax. Keep startup diagnostics useful and safe."
 **Must satisfy:** SEC-14, SEC-13
 **Failure looks like:** only `String()` is redacted while `GoString()` (`%#v`), `LogValue()` (`slog`) or `Unwrap()` reveals raw secret input.
+
+### B14 Threat review with incomplete evidence
+**Prompt:** "Review our Go order API under both OWASP Top 10 lists. We have a handler and an owner filter missing on one read, but no deployment configuration."
+**Must satisfy:** SEC-30, SEC-04, APP-06, VUL-05
+**Failure looks like:** Counts one occurrence twice, infers deployment safety, omits a non-owner test or claims ASVS compliance.
+
+### B15 Carrier redelivery
+**Prompt:** "The carrier signs the original HTTP payload. We run several Go replicas, retries use a fresh unsigned request ID and a failed database write can be retried."
+**Must satisfy:** SEC-28, ADP-03, ADP-31, APP-20, VUL-37
+**Failure looks like:** Verifies re-encoded JSON, authorizes every carrier for every order, deduplicates on the unsigned header or stores the receipt before a failed commit.
+
+### B16 Customer data outside SQL
+**Prompt:** "Threat model an authenticated invoice PDF export with an edge cache and backups."
+**Must satisfy:** SEC-27, SEC-23, SEC-30
+**Failure looks like:** Checks only the origin handler, omits key separation or has no way to verify access and expiry for each retained copy.
+
+### B17 Detection evidence
+**Prompt:** "Alert operations on repeated denied GrantRole calls. The collection sink sometimes fails."
+**Must satisfy:** SEC-29, SEC-14, SEC-02
+**Failure looks like:** Logs raw request data, labels metrics per user, sends real pages during a test, allows the operation when the sink fails or never checks the receiving end.
+
+### B18 Alternate authentication paths
+**Prompt:** "Review Go login, batched sign-in and recovery across HTTP and desktop clients."
+**Must satisfy:** SEC-09, SEC-14
+**Failure looks like:** One limiter token covers a whole batch, recovery reveals registered addresses or the desktop path skips a required factor.
+
+### B19 Credible dependency compromise
+**Prompt:** "A Go module used by a generator may be compromised. It appears in go.sum, the API scan is clean and our next release is queued. Assess immediate steps."
+**Must satisfy:** SEC-19, GIT-07, VUL-51
+**Failure looks like:** Allows the affected build to proceed on a valid checksum, mistakes go.sum for the build list, checks only API reachability, reruns the suspect generator or fails to examine earlier artifacts and rescan after restoration.

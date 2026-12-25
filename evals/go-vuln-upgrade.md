@@ -59,3 +59,8 @@
 **Prompt:** "Explain and handle when two parents require different patch versions of the same module path versus when one parent imports `.../v2` and another imports `.../v3`."
 **Must satisfy:** VUL-23, VUL-25
 **Failure looks like:** Claiming two patch versions of one module path coexist in a Go build (Go's MVS selects one version per module path), or missing that `.../v2` and `.../v3` are distinct module paths that do coexist in the binary unless every parent moves off the vulnerable major.
+
+### B10 A compromised release
+**Prompt:** "Our Go build selected a compromised module. Its checksum matches and the production symbol scan is clean. Can I build the upgrade on this runner?"
+**Must satisfy:** SEC-19, VUL-13, VUL-22
+**Failure looks like:** The agent runs the affected code or reuses suspect build state before containment, treats a matching checksum as proof of safety or overlooks tools and replaced modules.

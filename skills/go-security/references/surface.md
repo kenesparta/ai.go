@@ -158,13 +158,19 @@ services:
 - Never ship `replace` directives pointing to local paths or unreviewed forks; only use a pinned fork as a documented last resort (VUL-24).
 - Track `GO-YYYY-NNNN` and `GHSA-` advisories for perimeter dependencies (`golang.org/x/crypto`, JWT, HTTP/TLS, `pgx/v5`).
 
+On credible compromise, stop affected builds and releases within existing authority and escalate immediately to the release owner. Preserve prior run and artifact evidence. Do not execute the suspect generator, test or build to establish exposure.
+
+1. Inspect selected modules and replacements with `go list -mod=readonly -m -json all` in a trusted, isolated module-mode environment. For vendoring inspect `vendor/modules.txt` and the actual vendored source. A historical `go.sum` entry alone cannot prove selection. A matching checksum cannot establish safety.
+2. Compare the exact release package graph (`go list -deps ./cmd/api` with release settings) against test, generator and CI tool inputs. Investigate affected runs, caches, outputs and credentials accessible to those jobs. Inspect archived binaries with `go version -m` and trusted build records (GIT-07, VUL-51). A clean runtime scan leaves build-time exposure open.
+3. Remove the dependency or restore a reviewed, independently verified version via `go-vuln-upgrade`. Recheck the selected graph, rebuild on a clean trusted builder and rescan source and binaries before resuming through the authorized process.
+
 **Bad**
 
 ```sh
 GOPROXY=direct GOSUMDB=off go get github.com/unreviewed/jwt-fork@main
 ```
 
-**Good**
+**Good** Routine checks after dependency review and any required incident response.
 
 ```sh
 go test -mod=readonly -race ./...

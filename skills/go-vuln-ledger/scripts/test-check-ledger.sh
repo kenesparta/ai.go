@@ -206,6 +206,19 @@ expect_pass "distinct same-file occurrences" "$dir"
 dir="$(workspace moved "$first" "${first/line 40/line 80}")"
 expect_fail "re-import after line move" "$dir" "same advisory"
 
+# Shared control labels belong in notes. Only a complete label is ambiguous.
+labels='A01:2025 API7:2023'
+dir="$(workspace classified "${first/line 40/$labels}" "${second/line 40/$labels ASVS v5.0.0-1.2.5}")"
+expect_pass "distinct occurrences with shared OWASP labels" "$dir" 2
+dir="$(workspace qualified "${first/gosec:G304/API7:2023}")"
+expect_pass "qualified report ID with embedded category" "$dir" 1
+for tag in A01:2025 A1:2017 A10:2025 'OWASP API01:2023' API7:2023 api10:2023 CICD-SEC-9 CICD-SEC-09 v5.0.0-1.2.5 'ASVS v5.0.0-1.2.5'; do
+  dir="$(workspace category "${first/gosec:G304#hit-01/$tag}")"
+  expect_fail "OWASP classification as key $tag" "$dir" "put OWASP classifications in note"
+  dir="$(workspace category-alias "${left/CVE-2025-41200/CVE-2025-41200, $tag}")"
+  expect_fail "OWASP classification as alias $tag" "$dir" "put OWASP classifications in note"
+done
+
 # Schema and status checks.
 dir="$(workspace bad-header)"
 printf 'advisory,module,status\n' > "$dir/docs/security/ledger.tsv"

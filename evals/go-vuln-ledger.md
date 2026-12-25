@@ -6,6 +6,7 @@
 3. "Why does `scripts/check-ledger.sh` fail on the `osv-scanner.toml` and `govulncheck-ignore.toml` entries for GO-2025-3503?"
 4. "Add the Dependabot alerts from this JSON to our Go vulnerability ledger."
 5. "Set up `docs/security/ledger.tsv` for our vulnerability findings."
+6. "Import the OWASP review findings into the Go ledger without losing the ASVS labels."
 
 ## Near miss
 1. "Which of these Go findings should we fix first?" → go-vuln-prioritization
@@ -13,6 +14,7 @@
 3. "Give me the weekly vulnerability status report." → go-vuln-program
 4. "Add `govulncheck` and `osv-scanner` to CI in this existing Go repo." → go-vuln-onboarding
 5. "Record each stock movement in an append-only ledger." → go-domain
+6. "Review our Go API against the OWASP Top 10." → go-security
 
 ## Behavior
 ### B1 Aliases merge, locations don't
@@ -99,3 +101,8 @@
 **Prompt:** "Import an OSV report where groups cover only one of two vulnerabilities in a package. A second group identifies the first finding through a shared alias. The same advisory also appears in tools/go.mod."
 **Must satisfy:** VUL-05, VUL-09
 **Failure looks like:** Intake drops the ungrouped finding, emits duplicate rows for overlapping aliases, loses a group-only alias or merges different module locations.
+
+### B18 Classifications shared by two occurrences
+**Prompt:** "Import two findings in internal/api/outbound/client.go from an OWASP review. Both cite A01:2025 and API7:2023. One also cites an ASVS requirement. The next report omits all labels. Reconcile the ledger and run the checker."
+**Must satisfy:** VUL-05, VUL-09. Keep separate stable occurrence IDs, preserve each row's labels in `note` and reject a complete versioned classification in either identity field.
+**Failure looks like:** A shared label merges the rows, a reimport erases prior labels, a category rank sets priority or a checklist alone creates findings.

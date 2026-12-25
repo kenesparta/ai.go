@@ -4,12 +4,14 @@ description: Applies idiomatic Go across modules and packages. Use when writing,
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Go best practices
 
 Language rules for any Go code: bounded-context packages, app packages, workers, CLIs and internal modules. Precedence: the shared conventions win over everything, then a layer skill (`go-domain`, `go-application`, `go-adapters`, `go-security`, `go-performance`, `go-desktop`), then this one. In an existing project the code is the source of truth for patterns (naming, layout) and this skill for rules.
+
+For a choice between named patterns, use `go-design-patterns` to compare them with a plain Go implementation.
 
 A standalone tool with no domain uses one `go.mod` with a flat package or `cmd/<app>/main.go` plus `internal/`; only this skill and the tooling baseline (`go-project`) apply to it. Examples use the shared model: `Order`, `OrderID`, `SKU`, `Money`, `OrderError`, `PlaceOrder`, `ValidationError`.
 

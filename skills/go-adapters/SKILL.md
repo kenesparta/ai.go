@@ -4,12 +4,14 @@ description: Implements Go adapters in app packages. Use when building or review
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Go adapters
 
 Rules for app packages under `internal/{api,worker,cli}` and thin entrypoints under `cmd/*`, which hold every adapter (HTTP, Postgres, messaging, CLI) and wiring while bounded-context packages stay free of I/O. The shared conventions win over this skill, and this skill wins over `go-best-practices`. In an existing project, the code is the source of truth for patterns (naming, layout) and this skill for rules. Authentication, authorization, tokens and secrets live in `go-security`; port interfaces live in `go-application`.
+
+Use `go-api-design` for the published contract and `go-hexagonal` for the dependency graph and shared adapter tests.
 
 ## Rules
 
@@ -71,7 +73,7 @@ Rules for app packages under `internal/{api,worker,cli}` and thin entrypoints un
 - **ADP-24** Layer `APP_*` environment variables over an optional file opened from an explicit root directory (`os.OpenRoot`, never cwd-relative paths, `forbidigo`); decode into an unvalidated `rawConfig` checking `version` before validating at startup, discard secret-bearing parser text (SEC-14), and ship a valid example config. [→ details](references/runtime.md#adp-24-configuration-from-the-environment)
 - **ADP-25** Configure one `log/slog` logger in `main`, add an outermost access-log middleware recording method, path without query string, status, latency and request ID, and keep liveness separate from readiness. [→ details](references/runtime.md#adp-25-one-slog-logger-and-an-access-log)
 - **ADP-26** Shut down gracefully on `os.Interrupt` and `syscall.SIGTERM` via `signal.NotifyContext` and `srv.Shutdown` with a bounded deadline in both API and worker (`forbidigo`). [→ details](references/runtime.md#adp-26-graceful-shutdown)
-- **ADP-27** Share one `*http.Client` with explicit timeouts (`noctx`, `forbidigo` banning `http.DefaultClient`/`http.Get`), close bodies (`bodyclose`), and retry only idempotent calls with bounded backoff and jitter. [→ details](references/runtime.md#adp-27-one-http-client-retries-only-when-idempotent)
+- **ADP-27** Share one `*http.Client` with explicit timeouts (`noctx`, `forbidigo` banning `http.DefaultClient`/`http.Get`), refuse redirects by default, validate status, media type and bounded decoded bytes, close bodies (`bodyclose`) and retry only transient failures of idempotent operations with bounded backoff and jitter. [→ details](references/runtime.md#adp-27-one-http-client-retries-only-when-idempotent)
 
 ## Review checklist
 

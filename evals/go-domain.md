@@ -15,6 +15,7 @@
 4. "My Go CLI parser corrupts multi-byte strings when truncating; how do I count runes safely?" → go-best-practices
 5. "Implement `toDomainOrder` in `internal/api/pgstore` calling the existing `OrderFromPersistence`." → go-adapters
 6. "Implement Argon2id password hashing and JWT verification for user authentication." → go-security
+7. "Which context owns the meaning of quantity in this Go project?" → go-ddd
 
 ## Behavior
 

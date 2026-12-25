@@ -46,12 +46,24 @@ The layer skills load by description while Go code is being written. The explici
 
 ```mermaid
 flowchart TD
-  idea([new Go system or major addition]) --> arch[go-architecture]
-  arch --> project[go-project]
+  idea([Go product brief]) --> prd[go-prd-writer]
+  prd --> system[go-system-design]
+  system --> infra[go-infrastructure-design]
+  system -->|explicit blueprint| arch[go-architecture]
+  system --> spec[go-spec-writer]
+  spec --> build[go-implement-feature]
+  build --> layers
+  arch --> spec
+  project --> github[go-github-workflow]
+  arch -->|explicit scaffold| project[go-project]
   project --> layers
   change([a change to an existing Go repo]) --> plan[go-plan]
   plan --> layers
   subgraph layers [layer skills, loaded by description]
+    ddd[go-ddd]
+    hex[go-hexagonal]
+    patterns[go-design-patterns]
+    contracts[go-api-design]
     domain[go-domain]
     application[go-application]
     adapters[go-adapters]
@@ -93,5 +105,5 @@ flowchart TD
 
 ## Changing the graph
 
-- **Add a node:** write evals first, assign its rule prefix in `check-skills.sh` and `doc/rule-map.md`, write the skill, then regenerate `doc/graph-eng/skills.md` with `scripts/skill-graph.sh`.
+- **Add a node:** write evals first, assign its rule prefix in `scripts/skill-prefixes.tsv` and `doc/rule-map.md`, write the skill, then regenerate `doc/graph-eng/skills.md` with `scripts/skill-graph.sh`.
 - **Rename or remove a node:** `scripts/skill-graph.sh --check` flags every dangling reference; list retired names in `install.sh`'s `LEGACY`.

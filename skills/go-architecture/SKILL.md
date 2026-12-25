@@ -5,12 +5,14 @@ license: MIT
 disable-model-invocation: true
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # go-architecture
 
 Turns what to build into the Go module shape that will build it: which app packages (`internal/<app>` + `cmd/<app>`), which bounded contexts (BCs) with which aggregates, how packages import each other, which patterns the requirements trigger, what the resource budgets are and in which order the slices land. It decides only what is Go-specific and what the conventions leave open, and it writes one document, `docs/architecture.md`, once the user agrees. The shared conventions win over this skill. In an existing module the code is the source of truth for patterns (naming, layout) and the skills are the source of truth for rules.
+
+Use `go-system-design` for service topology, `go-infrastructure-design` for capacity and recovery, and `go-ddd` for disputed ownership. For each new crossing, distinguish runtime calls from Go imports (`go-hexagonal`). Refer public contracts to `go-api-design` and PRD milestones to `go-spec-writer`.
 
 It sits between a system design document (stack-agnostic trade-offs, `AD-NNNN` decisions) and the `go-project` skill (the scaffold). A change within existing packages that adds no new cross-context port goes to the `go-plan` skill. The code in each layer follows `go-domain`, `go-application`, `go-adapters`, `go-security`, `go-desktop`, `go-ui` and `go-performance`, with `go-best-practices` underneath.
 

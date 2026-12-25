@@ -18,7 +18,8 @@ EVALS_DIR="$ROOT/evals"
 OUT="$ROOT/doc/graph-eng/skills.md"
 # Match go-* skill names (avoiding Go package names like go-keyring/go-chi/go-cmp)
 # and flag any leaked rs-* or eng*/engineering-* skill names as dangling.
-NAME_RE='(go-(best-practices|domain|application|adapters|security|project|plan|performance|desktop|ui|architecture|vuln)[a-z0-9-]*|(rs|eng|engineering)-[a-z0-9]+(-[a-z0-9]+)*)'
+GO_NAMES="$(cut -f1 "$ROOT/scripts/skill-prefixes.tsv" | sed 's/-[*]$//' | paste -sd '|' -)"
+NAME_RE="(($GO_NAMES)[a-z0-9-]*|(rs|eng|engineering|gh-working)-[a-z0-9]+(-[a-z0-9]+)*)"
 
 mode="write"
 case "${1:-}" in

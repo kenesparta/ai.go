@@ -1,10 +1,10 @@
 ---
 name: go-vuln-ledger
-description: Keeps the vulnerability ledger of a Go module in docs/security/ledger.tsv. Use when importing govulncheck, osv-scanner or Dependabot output, merging GO, GHSA and CVE aliases, or validating osv-scanner.toml and govulncheck-ignore.toml ignores. Use go-vuln-program for status reports.
+description: Keeps a Go module's vulnerability ledger in docs/security/ledger.tsv. Use when importing govulncheck, osv-scanner, Dependabot or OWASP findings, merging GO, GHSA and CVE aliases, or checking osv-scanner.toml and govulncheck-ignore.toml ignores. Use go-vuln-program for status reports.
 license: MIT
 metadata:
   author: kenesparta
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Go vulnerability ledger
@@ -25,7 +25,7 @@ Statuses and the fields each one requires are in [ledger-format.md](references/l
 
 ## Rules
 
-- **VUL-05** One row per advisory, module and location. `GO-YYYY-NNNN`, `GHSA-` and `CVE-` aliases of one advisory merge into one row, however many scanners or call traces report it, including overlap through aliases alone. Code and secret rows use stable, non-sensitive occurrence IDs (`gosec:G304#hit-01`) so separate hits in one file stay distinct across line moves. [→ details](references/ledger-format.md#vul-05-one-row-per-advisory-module-and-location)
+- **VUL-05** Keep one row per advisory, module and location. Merge overlapping primary IDs and aliases across scanners and traces. Use stable, non-sensitive occurrence IDs (`gosec:G304#hit-01`) for code and secret findings. Keep OWASP, ASVS and other control labels in `note` across reimports. Shared labels in identity fields merge unrelated occurrences. [→ details](references/ledger-format.md#vul-05-one-row-per-advisory-module-and-location)
 - **VUL-06** Use the closed status set. `affected` needs a priority. `in-progress` and `fixed-pending-deploy` need a priority and unit. `fixed` needs a unit. `accepted` needs a case and review date. `false-positive` and `not-affected` need a unit or case. `not-affected` also needs an OpenVEX justification and a review date for an inline mitigation. `check-ledger.sh` checks every row. [→ details](references/ledger-format.md#vul-06-a-closed-status-set-each-with-its-fields)
 - **VUL-07** Every advisory ignore in `osv-scanner.toml` (`[[IgnoredVulns]]`) and `docs/security/govulncheck-ignore.toml` (`ignore = [ { id, reason } ]`) matches a `go.mod` ledger row that is `not-affected`, `accepted` or `false-positive` with no review due yet, cites the matching case or unit in its `reason`, and its supporting file exists in `docs/security/{cases,units}/`. Bare string ignores are rejected. `check-ledger.sh` checks both files. [→ details](references/ledger-format.md#vul-07-every-ignore-has-a-ledger-row)
 - **VUL-08** Keep the earliest known scan date in `first_seen` through re-imports, alias merges and module version bumps that leave the advisory open. A future date is invalid because it postpones the SLA. `check-ledger.sh` enforces this. [→ details](references/ledger-format.md#vul-08-first_seen-never-moves)

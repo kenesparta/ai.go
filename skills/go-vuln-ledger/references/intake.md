@@ -65,6 +65,10 @@ Use a stable, non-sensitive report ID (`PT-07`) or qualify the scanner rule as `
 
 Use the Go module path (or `-` for secrets) in `module` and a workspace-relative path with forward slashes in `location` (`internal/api/outbound/client.go`). For secrets, use an opaque ID such as `gitleaks:generic-api-key#hit-03` and never copy secret material, fragments or matched code into any column. Route code and secret rows to the `go-vuln-code` skill.
 
+Import only reported occurrences. An OWASP risk list or ASVS checklist by itself contributes zero rows. Separate classifications from IDs before matching. If a shared category has already joined unrelated records in a scanner export, recover the individual occurrences from the raw report.
+
+Retain the edition, category and requirement IDs in `note` even if a later scan omits them. Mark an unknown edition explicitly. A category's rank does not set an occurrence's priority (VUL-10).
+
 ## VUL-09 Intake reconciles
 
 After an import, the scanner's count and the ledger's must reconcile once aliases and duplicate call traces are merged. Skipped rows disappear from triage.

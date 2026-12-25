@@ -47,6 +47,12 @@ cmd/<app> → internal/<app> → internal/<bc>/application → internal/<bc>/dom
 
 `internal/sharedkernel`: <the types two or more contexts share, or "none yet: one context">.
 
+For each critical flow, separate the runtime call path from the imports above.
+
+| Driver and actor | Use case | External effect and authority | Commit boundary | Failure or replay test |
+|---|---|---|---|---|
+| <entry point and permission> | <Go method> | <port, adapter and owner> | <guarded write or durable handoff> | <observable result> |
+
 ## 5. Patterns
 
 | Pattern | Trigger | Rule | Decision |

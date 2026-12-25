@@ -14,7 +14,8 @@ Contents:
 8. [APP-14 One port call per atomic write](#app-14-one-port-call-per-atomic-write)
 9. [APP-17 Another context is a port this context owns](#app-17-another-context-is-a-port-this-context-owns)
 10. [APP-20 Message-driven steps are idempotent](#app-20-message-driven-steps-are-idempotent)
-11. [Pitfalls](#pitfalls)
+11. [APP-21 Reserve scarce work](#app-21-reserve-scarce-work)
+12. [Pitfalls](#pitfalls)
 
 ---
 
@@ -438,6 +439,14 @@ func (uc *ShipOrder) Execute(ctx context.Context, cmd ShipOrderCommand) (ShipOut
 ```
 
 Only the exact target state (`StatusShipped`) is a no-op; a `StatusPlaced` or `StatusCancelled` order still fails. If two deliveries race, one wins and the other gets `ErrOrderConflict`; its retry observes `StatusShipped` and returns `ShipOutcomeAlreadyShipped`.
+
+## APP-21 Reserve scarce work
+
+**Bad** — Two API replicas count four placed orders out of five allowed. Both insert a fifth order. The CLI bypasses the API rate limiter. A batch of three consumes one request.
+
+**Good** — Agree on the principal, resource, time window and zone, cost per item, refund conditions and limit error. Validate the whole command before I/O. For a hypothetical daily order allowance, have one application port reserve the validated work and persist the order, events and replay outcome in a single transaction (APP-14, API-10). In the adapter serialize concurrent creation of the same quota row using a unique key. Guard the update by remaining capacity. Reject oversize batches before charging. For an external paid action, commit a reservation and durable dispatch intent, then reconcile unknown results with the provider under the same operation ID before releasing capacity.
+
+Run two callers at the last slot against one store. Require a single committed order, one debit and one event. Retry that intent through another driver after a lost reply. Expect the same result and unchanged spend. Change its payload and expect conflict. Force the write to fail and confirm no debit survives. Include the window boundary and concurrent creation of the first reservation.
 
 ## Pitfalls
 

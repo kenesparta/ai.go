@@ -15,6 +15,7 @@
 #   - a status lacks a field it requires (VUL-06)
 #   - first_seen is in the future (VUL-08)
 #   - two rows share advisory, module and location, also through an alias (VUL-05)
+#   - a primary ID or alias is an OWASP Web, API, CI/CD or ASVS classification (VUL-05)
 #   - an accepted, not-affected or false-positive row is due for review (VUL-47)
 #   - an osv-scanner.toml [[IgnoredVulns]] or docs/security/govulncheck-ignore.toml ignore
 #     is a bare string, lacks a reason, fails to cite its supporting case or unit, has an
@@ -91,6 +92,13 @@ errors = []
 identities = {}
 rows = {}
 
+# A qualified occurrence ID may contain a label. Reject only whole labels.
+owasp_label = re.compile(
+    r"(?:OWASP[ -])?(?:(?:A|API)(?:0?[1-9]|10):20[0-9]{2}"
+    r"|CICD-SEC-(?:0?[1-9]|10)|(?:ASVS[ -])?v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+\.[0-9]+\.[0-9]+)",
+    re.IGNORECASE,
+)
+
 def check_row(fields, number):
     def bad(message):
         errors.append(f"error: {ledger_path}:{number}: {message}")
@@ -157,6 +165,9 @@ def check_row(fields, number):
             else:
                 names.append(alias.strip())
     for name in names:
+        if owasp_label.fullmatch(name):
+            bad("put OWASP classifications in note and use a stable finding ID for advisory and aliases (VUL-05)")
+            continue
         key = (name, module, location)
         if key in identities:
             previous, primary = identities[key]

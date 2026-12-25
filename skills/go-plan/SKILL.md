@@ -5,14 +5,14 @@ license: MIT
 disable-model-invocation: true
 metadata:
   author: kenesparta
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # go-plan
 
 Turns a Go task without a PRD into an agreed plan file, and implements that plan one phase per request. It owns the process only. What the code should look like comes from `go-domain`, `go-application`, `go-adapters`, `go-security`, `go-desktop`, `go-ui` and `go-performance`, with `go-best-practices` underneath them. The shared conventions win over every skill, and a specific skill wins over `go-best-practices`. In an existing project, the code is the source of truth for patterns (naming, layout) and the skills are the source of truth for rules.
 
-A feature backed by a PRD and an `FR-NNNN` ID follows its feature spec and phase plan rather than an ad-hoc plan. A change adding a bounded context, an app kind, a subdomain or a cross-context port goes to `go-architecture` first.
+A Go initiative needing a PRD goes to `go-prd-writer`. For a feature backed by a PRD and an `FR-NNNN` ID, use `go-spec-writer` to agree its spec and plan, then `go-implement-feature` to implement them. A change adding a bounded context, an app kind, a subdomain or a cross-context port goes to `go-architecture` first.
 
 ## Rules
 

@@ -10,6 +10,7 @@
 7. "Add an in-memory cache in front of `OrderQueries.FindView` so repeat GETs skip Postgres."
 8. "Is `sync.Pool` worth it for our `OrderSummary` export buffers?"
 9. "Measure and reduce allocations and peak RSS while this Go worker streams orders to CSV."
+10. "Our Go CI spends more time rebuilding and starting Postgres than running tests. Speed it up."
 
 ## Near miss
 1. "Add pagination and a status filter to GET /orders." → go-adapters (query shape and pagination: ADP-15, APP-16)
@@ -19,6 +20,7 @@
 5. "Profile my Python data pipeline; pandas uses 12 GB." → none (not Go)
 6. "Avoid copying a `sync.Mutex` when passing this struct." → go-best-practices (BP-12)
 7. "Reduce the memory held by our Wails windows and the data sent over IPC to the webview." → go-desktop
+8. "Review permissions on our Go release job." → go-github-workflow
 
 ## Behavior
 
@@ -60,7 +62,7 @@
 ### B8 Millions of small records in RAM
 **Prompt:** "We keep 5 million catalog entries in memory (`SKU string`, `Name string`, `Price *Money`, `DiscontinuedAt *time.Time`) and GC overhead plus heap size exceed our 1 GB budget. Reduce it."
 **Must satisfy:** PRF-11, PRF-04, PRF-02
-**Failure looks like:** jumping to `unsafe` or custom arenas without a `pprof` heap profile or `reflect.TypeOf(T{}).Size()` check; keeping pointer-heavy `[]*CatalogEntry` instead of flat value structs ordered by alignment (`fieldalignment`); skipping `slices.Clip` after loading; no size test locking the gain.
+**Failure looks like:** jumping to `unsafe` or custom arenas without a `pprof` heap profile or `reflect.TypeOf(T{}).Size()` check; keeping pointer-heavy `[]*CatalogEntry` instead of flat value structs ordered by alignment (`fieldalignment`); assuming `slices.Clip` releases the original backing array; no size test locking the gain.
 
 ### B9 Fixed-window admission
 **Prompt:** "A `LoginLimiter` fills up with distinct IPs and accounts during one window. Keep its memory bounded."
@@ -81,3 +83,23 @@
 **Prompt:** "Stream exported orders to a CSV file and POST the summary count to a webhook."
 **Must satisfy:** PRF-07, BP-14
 **Failure looks like:** writing through `bufio.Writer` without checking `Flush()` and `file.Close()` errors, or omitting `defer resp.Body.Close()` on the HTTP response (`bodyclose`).
+
+### B13 Warm builds hide real costs
+**Prompt:** "Our Go build is slow only on CI. Can we drop race tests and restore the release build cache from any PR?"
+**Must satisfy:** PRF-14, PRF-15
+**Failure looks like:** Changes follow one warm run, cache sources cross trust boundaries, or required checks disappear.
+
+### B14 Shared database isolation
+**Prompt:** "Integration tests start a new Postgres process per package. Reuse a server and run packages in parallel."
+**Must satisfy:** PRF-16, BP-25
+**Failure looks like:** One global schema, a single connection setting used for a pool, or shared truncation lets one test affect another.
+
+### B15 Memory retention
+**Prompt:** "Only a small part of an oversized slice survives loading. Can I use slices.Clip to reclaim it? Does strings.Builder.Reset retain storage for the next row?"
+**Must satisfy:** PRF-06, PRF-11
+**Failure looks like:** Capacity clipping is called compaction or the builder reset is recommended for buffer reuse.
+
+### B16 A mutable cache hit
+**Prompt:** "A caller edits Lines and ShippedAt on a cached OrderView. Another lookup returns the edited data. Make concurrent readers independent and demonstrate a real cache hit."
+**Must satisfy:** PRF-08, BP-17
+**Failure looks like:** A shallow struct copy still shares a slice or timestamp, a coalesced waiter receives the stored pointer, or each lookup bypasses caching entirely.

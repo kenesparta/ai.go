@@ -16,6 +16,10 @@ Bounded context `{{bc}}`, package `{{bc_dir}}`. Read this before changing the do
 - **Invariants:** one line each, naming the method that enforces it.
 - **Lifecycle:** the states, and the one exported method per step that moves between them.
 
+## Context map
+
+For each boundary, name the upstream authority, consumer, translation, freshness point and failure behavior. Give a counterexample where the same term has different meanings. Record the outcome of two concurrent attempts to claim the same resource.
+
 ## Events and consumers
 
 Only when a real consumer exists.

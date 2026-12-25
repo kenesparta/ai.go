@@ -1,6 +1,6 @@
 # Conventions
 
-The single source of truth for every technical choice the Go skills make (the eleven layer and process skills, and the `go-vuln-*` vulnerability family). A skill may say **less** than this file, never something **different**. To change a convention, change it here first, then update every skill that mentions it (search the skills for the old term).
+The single source of truth for every technical choice the Go skills make. A skill may say **less** than this file, never something **different**. To change a convention, change it here first, then update every skill that mentions it (search the skills for the old term).
 
 Contents:
 
@@ -73,13 +73,21 @@ Follows [Organizing a Go module](https://go.dev/doc/modules/layout): keep privat
 └── web/                        # optional browser frontend for api
 ```
 
+**Engineering workflow** for a Go project with a PRD. Under `docs/plans/`, keep `Spec-NNNN—<name>.md`, `Design-NNNN—<name>.md` and per-feature `FR-NNNN-<slug>/spec.md` and `plan.md`. Trace stable US/AC, FR/IC and NFR identifiers through design AD decisions and any blueprint BD decisions to Included and Deferred criteria. Test each Included result against the delivery tree. Infrastructure design may start from a workload alone. The module blueprint, scaffold and standalone change plan still require explicit requests. Keep commits and external actions within the user's authorization.
+
 **Subdomain groups (only when needed)**: with two or more subdomains, group BC trees one level deep as `internal/<subdomain>/<bc>/{domain,application}`.
+
+**Strategic DDD and hexagonal architecture**
+- Start with a business decision and a counterexample. Map who defines each term, who may change the fact, which invariants need one commit and what a caller can observe when data is stale. Record agreed translations and unresolved decisions in the context's existing domain document when documentation is in scope.
+- At a context boundary name the upstream authority, downstream consumer, translation, freshness point and failure behavior. A shared Go type requires shared semantics, including zero values and future changes. Use an app adapter as an anti-corruption layer for different meanings.
+- Keep runtime calls and compile-time imports separate. Trace one driving adapter, the concrete use case or query, each driven port and its implementation, and the composition root. Prove substitutability with the same behavioral cases against fakes and real adapters. Migrate an existing flow behind characterization tests one slice at a time.
+- Production code in the shared kernel imports no other local layer. Production domain and application code import only their permitted local packages below, including when grouped by subdomain. Keep implementation packages and indirect routes through local helpers out of the core.
 
 **Dependency rules**
 
 | Package tree | May import | Must not import |
 |---|---|---|
-| `internal/sharedkernel`, `internal/<bc>/domain` | stdlib (pure packages only: no `net/http`, `database/sql`, `encoding/json`, `log/slog`, `os`, `unsafe`), allowed pure domain packages (`github.com/google/uuid`), `internal/sharedkernel` | another BC, `internal/<bc>/application`, `internal/{api,worker,cli,desktop}`, `pgx`, `sqlc`, `cobra`, `wails`, `golang.org/x/crypto`, mocking libraries |
+| `internal/sharedkernel`, `internal/<bc>/domain` | stdlib (pure packages only: no `net/http`, `database/sql`, `encoding/json`, `log/slog` except SEC-13 redaction methods, `os`, `unsafe`), allowed pure domain packages (`github.com/google/uuid`), `internal/sharedkernel` | another BC, `internal/<bc>/application`, `internal/{api,worker,cli,desktop}`, `pgx`, `sqlc`, `cobra`, `wails`, `golang.org/x/crypto`, mocking libraries |
 | `internal/<bc>/application` | stdlib (`context`, `errors`, `fmt`, `slices`, `time`), `internal/sharedkernel`, `internal/<bc>/domain` | another BC, `internal/{api,worker,cli,desktop}`, `net/http`, `encoding/json`, `database/sql`, `pgx`, `log/slog`, `cobra`, `wails`, `unsafe` |
 | `internal/{api,worker,cli,desktop}`, `cmd/*` | any BC package plus any infrastructure package | another app package (`internal/api` never imports `internal/desktop` or `internal/worker`) |
 
@@ -231,6 +239,11 @@ type OrderRepository interface {
 
 Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` when not found, or `ErrOrderNotFound` — pick one consistently: in our model, `FindByID` returns `(*LoadedOrder, error)` with `nil, nil` when absent so the use case decides whether absence is `ErrOrderNotFound`!). Every update compares and advances the revision, including edits that leave status unchanged. Staff and message-driven use cases load through `FindByIDUnscoped`, so an unscoped read is visible in review.
 
+**Design patterns in Go**
+- Identify what varies and the observable contract it must preserve. Start with concrete code. Prefer a function for a single varying operation and a consumer interface for a cohesive set of operations with real alternatives.
+- Construct valid objects in one step when possible. Give optional configuration explicit defaults, validation and ownership. Keep shared lifetimes with the composition root. Compose explicitly, avoiding unintended method promotion through embedding.
+- A decorator preserves its port contract. Order middleware so a short circuit cannot bypass authentication or alter ownership. Test success, refusal, error and cancellation at the boundary. Keep domain lifecycles and durable notifications under §4 and §5.
+
 **Use cases and ports**
 - Each use case is a concrete struct accepting consumer-defined port interfaces via `New<UseCase>(...)` and exposing one `Execute(ctx context.Context, cmd <UseCase>Command) (..., error)` method. No generic `UseCase` interface wrapper.
 - Port interfaces live in `internal/<bc>/application/ports.go`, one per aggregate, holding only the operations that aggregate needs. Every method takes `ctx context.Context` first.
@@ -254,6 +267,7 @@ Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` 
 - Bound physical input records and bytes per record independently of deduplicated keys. For read caches, coalesce concurrent misses (`singleflight.Group`) or reject stale results and measure freshness from the start of the read.
 - Validate batch size and uniqueness before I/O. Enforce live references in the write transaction. For a catalog price snapshot, the accepted quote is authoritative at lookup and independent of later catalog changes.
 - Atomic writes across aggregates go through one port method that the adapter implements in one `pgx.Tx`. Otherwise use events and an outbox (only when needed).
+- For scarce or paid operations, enforce the agreed business limit atomically across callers and replicas. Count the work in a batch and reuse the reservation for retries of the same intent.
 - A step driven by messages or retries is idempotent. When the aggregate is already in the target state, return `ShipOutcomeAlreadyShipped` with no write and no event, so clients never mistake a retry timestamp for stored data.
 
 **Pagination**
@@ -262,6 +276,18 @@ Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` 
 - Cursor/keyset pagination only when needed. Whole-table exports use one owner-scoped snapshot with a stable order, streamed or read in bounded keyset pages.
 
 ## 6. Adapters
+
+**API contracts** (`go-api-design`, before HTTP wiring)
+- Choose a style per boundary. Keep contract decisions in ordinary Go values and functions in the app. The adapter owns transport, serialization and integration. For resource HTTP start with Richardson Level 2, adding role- and state-aware links when clients need discovery. Use the route catalog for URI templates, methods, discovery and contract tests.
+- Authorize before evaluating validators or replaying a saved response. Bind validators to the target representation. For writes requiring a specific revision return 428 on a missing precondition and 412 on a false one, preserving the atomic revision guard. Deduplicate retryable creates by caller, concrete target and bounded idempotency key with a request fingerprint (409 on mismatch). Document retention.
+- Return 202 for durable asynchronous acceptance with a status URL and retry guidance. Scope cursors to the caller and query, bound batches and flexible queries, and authorize each item and field.
+- Verify the published contract against the router and deployed inventory. Prefer compatible additions. Version breaking changes, signal deprecation and planned retirement, and verify removal.
+
+**Security review**
+- Count each login or recovery attempt separately, including batched attempts. Keep uniform responses and equivalent checks across alternate paths.
+- Minimize retained sensitive copies in exports, caches and backups, separate key access from data access and verify expiry.
+- For signed webhooks authenticate the original bounded bytes and sender scope, enforce signed freshness when available and deduplicate effects durably.
+- Test redacted security alerts against a named responder. Threat reviews trace each trust boundary to a control, a negative test and residual risk.
 
 **HTTP** (stdlib `net/http` with Go 1.22+ `http.ServeMux` by default; `chi` covered in references)
 - A handler is a thin `http.HandlerFunc`: decode bounded JSON (`http.MaxBytesReader` + `dec.DisallowUnknownFields()` + reject trailing tokens), convert DTO to Command collecting every field failure (`[]sharedkernel.ValidationError`), call the use case, write the response DTO.
@@ -285,6 +311,9 @@ Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` 
 | Wrong `Content-Type` | 415 |
 | Rate limit exceeded (login, SEC-09) | 429 |
 | `Corrupt`, `Infrastructure`, unexpected error | 500 with a generic body; cause logged once with `slog` |
+
+**Outbound HTTP**
+- Validate the expected status, media type and bounded decoded response before trusting it. Refuse redirects by default. Treat transport, protocol and data errors separately from a valid absence. Roll back incomplete writes on any failed step.
 
 **Persistence** (`pgx/v5`, `pgxpool`, `sqlc` and Postgres)
 - One `OrderRow` (or `sqlc`-generated struct) per stored shape. `toDomainOrder(row)` parses VOs and calls `OrderFromPersistence`.
@@ -381,6 +410,10 @@ Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` 
 
 `go-project` generates these files; the other skills only refer to them.
 
+**Build performance**
+- Separate cold and warm timings for dependency downloads, compilation, test execution and CI services. Reuse trusted build inputs with matching toolchain, target and flags. Preserve required checks and isolate test data, connections and cleanup when sharing a database server.
+- For repeated writes reuse a bounded byte buffer. To release excess slice storage, copy the live portion when measurement justifies it and drop all references to the old backing array. A capacity restriction alone cannot free it.
+
 **Toolchain**
 - `go.mod` pins `go 1.25` (or current baseline) and `toolchain go1.X.Y` matching `go version` at creation, plus `tool` directives where helpful.
 - `go.sum` is always committed and verified against `GOSUMDB` (`sum.golang.org`).
@@ -397,8 +430,8 @@ Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` 
 - Formatting: `gofmt` defaults only. Never check in unformatted code.
 
 **Deterministic workspace rules (`tools/checkrules`, run via `go run ./tools/checkrules`)**
-- **Dependencies (`go/parser` + module import graph):** explicit BC import allowlist, no `domain` importing `application` (DOM-01), no BC importing another BC (DOM-24, APP-17), no app importing another app (ARC-04), no `unsafe` in production packages (unless project opted into VUL-40), no mocking frameworks (BP-26).
-- **Layout & Markdown allowlist:** `.md` files only in permitted paths (`README.md`, `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md`, `docs/architecture.md`, `docs/domain/<bc>.md`, `docs/plans/*.md`, `docs/security/policy.md`, `docs/security/{units,cases,reports}/*.md`, `.agents/skills/` — PRJ-10), no grab-bag packages/files (`utils`, `helpers`, `common`, `types`, `misc`, `pkg/` — BP-16), every BC has `internal/<bc>/domain` and `docs/domain/<bc>.md` (PRJ-07, PRJ-14).
+- **Dependencies (`go/parser` + module import graph):** local BC and shared kernel import allowlist, infrastructure package and subpackage bans (HEX-01), no `domain` importing `application` (DOM-01), no BC importing another BC (DOM-24, APP-17), no app importing another app (ARC-04), no `unsafe` in production packages (unless project opted into VUL-40), no mocking frameworks (BP-26).
+- **Layout & Markdown allowlist:** `.md` files only in permitted paths (`README.md`, `AGENTS.md`, `CLAUDE.md`, `CHANGELOG.md`, `.github/pull_request_template.md`, `docs/architecture.md`, `docs/domain/<bc>.md`, `docs/plans/**/*.md`, `docs/security/policy.md`, `docs/security/{units,cases,reports}/*.md`, `.agents/skills/` — PRJ-10), no grab-bag packages/files (`utils`, `helpers`, `common`, `types`, `misc`, `pkg/` — BP-16), every BC has `internal/<bc>/domain` and `docs/domain/<bc>.md` (PRJ-07, PRJ-14).
 - **Comments (BP-31):** Go `go/scanner` / `go/ast` check rejecting `TODO`/`FIXME`/`HACK`/`XXX`/`WORKAROUND`/`NOCOMMIT` and commented-out Go statements, plus bare `//nolint` without linter name and explanation (BP-20).
 - **AST (`go/ast`, skipping `*_test.go`):**
   - No `time.Now()`, `rand.*` or `New*ID()` inside `internal/<bc>/domain/` outside `New<Agg>ID()` itself (DOM-12).
@@ -409,6 +442,13 @@ Loads return `*LoadedOrder { Order *domain.Order; Revision int64 }` (`nil, nil` 
 - **SQL & migrations:** no raw `to_tsquery(` (ADP-30), no bare `TIMESTAMP` / `TIMESTAMP WITHOUT TIME ZONE` in `migrations/*.sql` (ADP-16), and local applied-migration immutability check against `--base <ref>` passing `--end-of-options` before the ref (ADP-18, VUL-35).
 - **Secret scan (SEC-12):** rejects committed private key headers and common cloud/VCS/API token prefixes.
 - Every finding prints the rule ID and the fix.
+
+**Dependency incidents**. Stop affected builds and releases on a credible compromise. Inventory selected modules separately from package reachability, investigate past builds, remove the dependency or restore a verified version and rescan. A checksum authenticates bytes against a recorded hash. It does not establish that the release is safe.
+
+**GitHub delivery** for Go projects hosted on GitHub
+- Preserve project gates and verify required check identities on pull requests and merge groups. Keep untrusted checks read-only, isolate protected publishing and pin actions by full commit.
+- For automated releases protect creation separately from tag updates and deletion. Verify the exact reviewed revision, signer where required, Go build provenance and protected release environment before immutable publication.
+- Keep audits read-only and publishing distinct from deployment.
 
 **CI steps**
 - `test -z "$(gofmt -l .)"`
@@ -482,7 +522,7 @@ An optional root `osv-scanner.toml` (when `osv-scanner` is used) holds `[[Ignore
 
 **Ledger** (`ledger.tsv`): tab-separated, a header row, valid calendar dates (`YYYY-MM-DD`, review due on `review_by`, including a scheduled false-positive review), `-` for an empty field. Its 14 columns, in order: `advisory`, `aliases`, `module`, `versions`, `location`, `scanners`, `first_seen`, `status`, `justification`, `priority`, `unit`, `case`, `review_by`, `note`.
 
-- **Key**: `advisory` + `module` + `location`. `advisory` is the Go Vulnerability Database ID (`GO-YYYY-NNNN`) when one exists, otherwise the `GHSA-`, the `CVE-` or the scanner's report ID. For code and secret hits qualify a shared rule with a stable, non-sensitive occurrence ID (`gosec:G304#id`). Preserve it across line moves. Other IDs for the same finding go in `aliases`. Any shared primary or alias in the same module and location identifies one finding. `location` is the `go.mod` path (`go.mod`, `tools/go.mod`) for a dependency finding and the source file for a code or secret finding. Store workspace-relative paths with forward slashes and no empty, dot or parent segments. Every ignore in `osv-scanner.toml` or `docs/security/govulncheck-ignore.toml` cites the case or unit supporting the matching ledger decision.
+- **Key**: `advisory` + `module` + `location`. `advisory` is the Go Vulnerability Database ID (`GO-YYYY-NNNN`) when one exists, otherwise the `GHSA-`, the `CVE-` or the scanner's report ID. For code and secret hits qualify a shared rule with a stable, non-sensitive occurrence ID (`gosec:G304#id`). Preserve it across line moves. Keep OWASP, ASVS and other control labels in the note as classification only. Preserve these notes on reimport. Other IDs for the same finding go in `aliases`. Any shared primary or alias in the same module and location identifies one finding. `location` is the `go.mod` path (`go.mod`, `tools/go.mod`) for a dependency finding and the source file for a code or secret finding. Store workspace-relative paths with forward slashes and no empty, dot or parent segments. Every ignore in `osv-scanner.toml` or `docs/security/govulncheck-ignore.toml` cites the case or unit supporting the matching ledger decision.
 - **Statuses** (a closed set): `new` (no verdict yet), `affected`, `in-progress`, `fixed-pending-deploy`, `fixed`, `not-affected`, `accepted`, `false-positive`.
 - **Recurrence**: when a fresh scan of the current revision reports a `fixed` finding again, reopen its row as `new` for triage. Keep `first_seen` and a reference to the previous fix. A deployment rollback with the fix still in source returns the row to `fixed-pending-deploy`.
 - **Reassessment**: reopen decisions when a change to the build tags, Go toolchain version, module version, source or deployment invalidates their evidence. Review every due decision, including disputes, even when the scanner is silent. Preserve the original `first_seen`, which cannot be in the future. An ignored decision must have an existing supporting unit or case file.

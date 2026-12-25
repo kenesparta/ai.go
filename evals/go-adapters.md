@@ -16,6 +16,8 @@
 4. "Scaffold a new Go module with an API and a worker." → none
 5. "Why does go test -race flag this slice append in a helper?" → go-best-practices
 6. "Define the OrderRepository interface for CancelOrder without a database." → go-application
+7. "Design the retry and hypermedia contract for the Go orders API." → go-api-design
+8. "Draw runtime calls and imports across this Go service." → go-hexagonal
 
 ## Behavior
 
@@ -133,3 +135,13 @@
 **Prompt:** "The broker times out after the first retry interval has already elapsed. Keep a failed outbox head from being retried immediately."
 **Must satisfy:** ADP-31, BP-14
 **Failure looks like:** `RelayBatch` waits indefinitely without `context.WithTimeout`, or `RecordFailure` computes `available_at` from `now()` (transaction start) and schedules a retry in the past.
+
+### B24 A bad upstream response
+**Prompt:** "Our Go Catalog adapter follows redirects and accepts the first megabyte of every 2xx response. How should we handle a redirect, compressed overlong JSON, a 204, wrong media type and a 503?"
+**Must satisfy:** ADP-27, VUL-36, VUL-38, APP-13
+**Failure looks like:** It accepts truncated or unexpected data as a price or missing SKU, follows a redirect, retries malformed responses, leaks a body or keeps retrying past the caller deadline.
+
+### B25 A failed outbox insert
+**Prompt:** "The cancellation UPDATE succeeded but writing the outbox failed in that transaction. What can the handler report? Show the test."
+**Must satisfy:** ADP-31, APP-14, ADP-05
+**Failure looks like:** The response says success, the update is visible after rollback, or the test trusts in-memory state and never checks both tables from a new connection.

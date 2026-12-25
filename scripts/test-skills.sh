@@ -82,7 +82,7 @@ printf 'ok    install, backups, stale copies, repeat install and removal\n'
 
 repo="$WORK/review"
 mkdir -p "$repo/doc" "$repo/evals" "$repo/scripts"
-cp "$ROOT"/scripts/{check-skills.sh,check-frontmatter.rb,eval-skills.sh} "$repo/scripts/"
+cp "$ROOT"/scripts/{check-skills.sh,check-frontmatter.rb,eval-skills.sh,skill-prefixes.tsv} "$repo/scripts/"
 ln -s "$ROOT/skills" "$repo/skills"
 cp "$ROOT/doc/rule-map.md" "$repo/doc/"
 sed 's/^### B2 /### B102 /' "$ROOT/evals/go-plan.md" > "$repo/evals/go-plan.md"
@@ -123,3 +123,12 @@ printf '\n| VUL-99 | go-vuln-missing | Missing home | test |\n' >> doc/rule-map.
 if scripts/check-skills.sh go-plan > output 2>&1; then fail 'accepted nonexistent rule home'; fi
 grep -Fq 'VUL-99 has invalid home go-vuln-missing' output || fail 'wrong rule owner diagnostic'
 printf 'ok    shared rule owners exist\n'
+
+cp original-map doc/rule-map.md
+grep '^| PAT-01 ' original-map >> doc/rule-map.md
+if scripts/check-skills.sh go-plan > output 2>&1; then fail 'accepted duplicate pattern rule'; fi
+grep -Fq 'duplicate rule-map row PAT-01' output || fail 'missed pattern prefix'
+sed '/^go-hexagonal[[:space:]]/d' "$ROOT/scripts/skill-prefixes.tsv" > scripts/skill-prefixes.tsv
+if scripts/check-skills.sh go-plan > output 2>&1; then fail 'accepted missing family'; fi
+grep -Fq 'skills/go-hexagonal: register its rule prefix' output || fail 'wrong unregistered prefix diagnostic'
+printf 'ok    rule prefixes cover the complete catalog\n'

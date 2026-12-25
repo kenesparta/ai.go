@@ -10,15 +10,25 @@ A solid arrow: the source skill names the target in prose (a hand-off, a near mi
 flowchart LR
   subgraph go [go]
     go_adapters["go-adapters"]
+    go_api_design["go-api-design"]
     go_application["go-application"]
     go_architecture["go-architecture"]
     go_best_practices["go-best-practices"]
+    go_ddd["go-ddd"]
+    go_design_patterns["go-design-patterns"]
     go_desktop["go-desktop"]
     go_domain["go-domain"]
+    go_github_workflow["go-github-workflow"]
+    go_hexagonal["go-hexagonal"]
+    go_implement_feature["go-implement-feature"]
+    go_infrastructure_design["go-infrastructure-design"]
     go_performance["go-performance"]
     go_plan["go-plan"]
+    go_prd_writer["go-prd-writer"]
     go_project["go-project"]
     go_security["go-security"]
+    go_spec_writer["go-spec-writer"]
+    go_system_design["go-system-design"]
     go_ui["go-ui"]
   end
   subgraph vulnerability [vulnerability]
@@ -35,35 +45,65 @@ flowchart LR
     go_vuln_upgrade["go-vuln-upgrade"]
     go_vuln_verify["go-vuln-verify"]
   end
+  go_adapters --> go_api_design
   go_adapters --> go_application
   go_adapters -.-> go_architecture
   go_adapters --> go_best_practices
   go_adapters --> go_domain
+  go_adapters --> go_hexagonal
   go_adapters --> go_security
   go_adapters -.-> go_ui
   go_adapters --> go_vuln_code
+  go_api_design --> go_adapters
+  go_api_design --> go_application
+  go_api_design --> go_best_practices
+  go_api_design -.-> go_domain
+  go_api_design --> go_security
+  go_api_design --> go_ui
   go_application --> go_adapters
+  go_application -.-> go_api_design
   go_application --> go_best_practices
+  go_application --> go_ddd
   go_application --> go_domain
+  go_application --> go_hexagonal
   go_application -.-> go_performance
   go_application --> go_security
   go_architecture --> go_adapters
+  go_architecture --> go_api_design
   go_architecture --> go_application
   go_architecture --> go_best_practices
+  go_architecture --> go_ddd
   go_architecture --> go_desktop
   go_architecture --> go_domain
+  go_architecture --> go_hexagonal
+  go_architecture --> go_infrastructure_design
   go_architecture --> go_performance
   go_architecture --> go_plan
   go_architecture --> go_project
   go_architecture --> go_security
+  go_architecture --> go_spec_writer
+  go_architecture --> go_system_design
   go_architecture --> go_ui
   go_best_practices --> go_adapters
   go_best_practices --> go_application
+  go_best_practices --> go_design_patterns
   go_best_practices --> go_desktop
   go_best_practices --> go_domain
   go_best_practices --> go_performance
   go_best_practices --> go_project
   go_best_practices --> go_security
+  go_ddd --> go_application
+  go_ddd --> go_architecture
+  go_ddd --> go_best_practices
+  go_ddd --> go_domain
+  go_ddd --> go_hexagonal
+  go_ddd --> go_security
+  go_design_patterns -.-> go_adapters
+  go_design_patterns -.-> go_application
+  go_design_patterns --> go_best_practices
+  go_design_patterns --> go_domain
+  go_design_patterns --> go_hexagonal
+  go_design_patterns --> go_performance
   go_desktop --> go_adapters
   go_desktop -.-> go_application
   go_desktop -.-> go_architecture
@@ -76,14 +116,44 @@ flowchart LR
   go_domain --> go_adapters
   go_domain --> go_application
   go_domain --> go_best_practices
+  go_domain --> go_ddd
   go_domain --> go_performance
   go_domain -.-> go_security
+  go_github_workflow -.-> go_adapters
+  go_github_workflow --> go_best_practices
+  go_github_workflow --> go_project
+  go_github_workflow --> go_security
+  go_github_workflow -.-> go_vuln_onboarding
+  go_github_workflow --> go_vuln_program
+  go_hexagonal --> go_adapters
+  go_hexagonal --> go_application
+  go_hexagonal --> go_architecture
+  go_hexagonal --> go_best_practices
+  go_hexagonal --> go_ddd
+  go_hexagonal -.-> go_domain
+  go_hexagonal -.-> go_project
+  go_hexagonal --> go_security
+  go_implement_feature --> go_adapters
+  go_implement_feature --> go_application
+  go_implement_feature --> go_best_practices
+  go_implement_feature --> go_domain
+  go_implement_feature --> go_github_workflow
+  go_implement_feature --> go_plan
+  go_implement_feature -.-> go_project
+  go_implement_feature --> go_security
+  go_implement_feature --> go_spec_writer
+  go_infrastructure_design --> go_best_practices
+  go_infrastructure_design --> go_github_workflow
+  go_infrastructure_design --> go_performance
+  go_infrastructure_design -.-> go_security
+  go_infrastructure_design --> go_system_design
   go_performance -.-> go_adapters
   go_performance -.-> go_application
   go_performance --> go_architecture
   go_performance --> go_best_practices
   go_performance --> go_desktop
   go_performance -.-> go_domain
+  go_performance --> go_github_workflow
   go_performance -.-> go_security
   go_performance -.-> go_vuln_code
   go_performance -.-> go_vuln_onboarding
@@ -93,33 +163,76 @@ flowchart LR
   go_plan --> go_best_practices
   go_plan --> go_desktop
   go_plan --> go_domain
+  go_plan --> go_implement_feature
   go_plan --> go_performance
+  go_plan --> go_prd_writer
   go_plan -.-> go_project
   go_plan --> go_security
+  go_plan --> go_spec_writer
   go_plan --> go_ui
+  go_prd_writer --> go_best_practices
+  go_prd_writer -.-> go_security
+  go_prd_writer --> go_spec_writer
+  go_prd_writer --> go_system_design
   go_project --> go_adapters
+  go_project --> go_api_design
   go_project --> go_application
   go_project --> go_architecture
   go_project --> go_best_practices
+  go_project --> go_ddd
+  go_project --> go_design_patterns
   go_project --> go_desktop
   go_project --> go_domain
+  go_project --> go_github_workflow
+  go_project --> go_hexagonal
+  go_project --> go_implement_feature
+  go_project --> go_infrastructure_design
   go_project --> go_performance
   go_project --> go_plan
+  go_project --> go_prd_writer
   go_project --> go_security
+  go_project --> go_spec_writer
+  go_project --> go_system_design
   go_project --> go_ui
   go_project -.-> go_vuln_code
   go_project --> go_vuln_onboarding
   go_security --> go_adapters
-  go_security --> go_application
+  go_security --> go_api_design
+  go_security -.-> go_application
   go_security --> go_best_practices
-  go_security --> go_domain
+  go_security -.-> go_desktop
+  go_security -.-> go_domain
+  go_security --> go_github_workflow
+  go_security --> go_infrastructure_design
   go_security -.-> go_performance
   go_security --> go_project
+  go_security -.-> go_ui
   go_security --> go_vuln_code
   go_security --> go_vuln_ledger
   go_security --> go_vuln_onboarding
   go_security --> go_vuln_program
-  go_security -.-> go_vuln_upgrade
+  go_security --> go_vuln_upgrade
+  go_spec_writer --> go_adapters
+  go_spec_writer --> go_api_design
+  go_spec_writer --> go_application
+  go_spec_writer --> go_architecture
+  go_spec_writer --> go_best_practices
+  go_spec_writer --> go_design_patterns
+  go_spec_writer --> go_domain
+  go_spec_writer --> go_implement_feature
+  go_spec_writer --> go_plan
+  go_spec_writer --> go_prd_writer
+  go_system_design -.-> go_adapters
+  go_system_design --> go_api_design
+  go_system_design --> go_architecture
+  go_system_design --> go_best_practices
+  go_system_design --> go_ddd
+  go_system_design --> go_hexagonal
+  go_system_design --> go_infrastructure_design
+  go_system_design --> go_prd_writer
+  go_system_design --> go_project
+  go_system_design --> go_security
+  go_system_design --> go_spec_writer
   go_ui -.-> go_adapters
   go_ui -.-> go_application
   go_ui --> go_desktop
@@ -210,7 +323,7 @@ flowchart LR
   go_vuln_scope_reduction --> go_vuln_upgrade
   go_vuln_scope_reduction --> go_vuln_verify
   go_vuln_upgrade --> go_best_practices
-  go_vuln_upgrade -.-> go_security
+  go_vuln_upgrade --> go_security
   go_vuln_upgrade -.-> go_vuln_exploitability
   go_vuln_upgrade --> go_vuln_program
   go_vuln_upgrade --> go_vuln_remediation
@@ -228,15 +341,25 @@ flowchart LR
 | Skill | Family | Loads | Rules defined | References | Evals |
 |---|---|---|---|---|---|
 | `go-adapters` | go | by description | 31 | 7 | yes |
-| `go-application` | go | by description | 20 | 4 | yes |
+| `go-api-design` | go | by description | 16 | 4 | yes |
+| `go-application` | go | by description | 21 | 4 | yes |
 | `go-architecture` | go | explicit only | 14 | 6 | yes |
 | `go-best-practices` | go | by description | 33 | 7 | yes |
+| `go-ddd` | go | by description | 5 | 1 | yes |
+| `go-design-patterns` | go | by description | 6 | 3 | yes |
 | `go-desktop` | go | by description | 17 | 5 | yes |
 | `go-domain` | go | by description | 25 | 8 | yes |
-| `go-performance` | go | by description | 13 | 4 | yes |
+| `go-github-workflow` | go | by description | 8 | 5 | yes |
+| `go-hexagonal` | go | by description | 5 | 1 | yes |
+| `go-implement-feature` | go | by description | 5 | 2 | yes |
+| `go-infrastructure-design` | go | by description | 5 | 2 | yes |
+| `go-performance` | go | by description | 16 | 4 | yes |
 | `go-plan` | go | explicit only | 5 | 1 | yes |
+| `go-prd-writer` | go | by description | 5 | 2 | yes |
 | `go-project` | go | explicit only | 15 | 3 | yes |
-| `go-security` | go | by description | 26 | 7 | yes |
+| `go-security` | go | by description | 30 | 8 | yes |
+| `go-spec-writer` | go | by description | 5 | 3 | yes |
+| `go-system-design` | go | by description | 5 | 2 | yes |
 | `go-ui` | go | by description | 15 | 4 | yes |
 | `go-vuln-case` | vulnerability | by description | 4 | 1 | yes |
 | `go-vuln-code` | vulnerability | by description | 9 | 2 | yes |
@@ -257,36 +380,69 @@ Counts are lines (names), distinct rule IDs per file (cites) and near-miss promp
 
 | From | To | Names | Cites | Near miss |
 |---|---|---|---|---|
+| `go-adapters` | `go-api-design` | 1 | 1 | 1 |
 | `go-adapters` | `go-application` | 2 | 4 | 2 |
 | `go-adapters` | `go-architecture` | 0 | 2 | 0 |
 | `go-adapters` | `go-best-practices` | 1 | 6 | 1 |
 | `go-adapters` | `go-domain` | 1 | 1 | 1 |
+| `go-adapters` | `go-hexagonal` | 1 | 0 | 1 |
 | `go-adapters` | `go-security` | 3 | 11 | 1 |
 | `go-adapters` | `go-ui` | 0 | 1 | 0 |
 | `go-adapters` | `go-vuln-code` | 1 | 0 | 0 |
+| `go-api-design` | `go-adapters` | 2 | 7 | 1 |
+| `go-api-design` | `go-application` | 1 | 4 | 1 |
+| `go-api-design` | `go-best-practices` | 1 | 0 | 0 |
+| `go-api-design` | `go-domain` | 0 | 2 | 1 |
+| `go-api-design` | `go-security` | 2 | 5 | 1 |
+| `go-api-design` | `go-ui` | 1 | 0 | 1 |
 | `go-application` | `go-adapters` | 7 | 5 | 2 |
+| `go-application` | `go-api-design` | 0 | 1 | 0 |
 | `go-application` | `go-best-practices` | 1 | 5 | 1 |
+| `go-application` | `go-ddd` | 1 | 0 | 0 |
 | `go-application` | `go-domain` | 2 | 2 | 1 |
+| `go-application` | `go-hexagonal` | 1 | 0 | 1 |
 | `go-application` | `go-performance` | 0 | 1 | 0 |
 | `go-application` | `go-security` | 1 | 4 | 1 |
 | `go-architecture` | `go-adapters` | 5 | 3 | 0 |
+| `go-architecture` | `go-api-design` | 1 | 0 | 0 |
 | `go-architecture` | `go-application` | 1 | 6 | 0 |
 | `go-architecture` | `go-best-practices` | 2 | 0 | 0 |
+| `go-architecture` | `go-ddd` | 1 | 0 | 1 |
 | `go-architecture` | `go-desktop` | 8 | 0 | 0 |
 | `go-architecture` | `go-domain` | 3 | 12 | 1 |
+| `go-architecture` | `go-hexagonal` | 1 | 0 | 1 |
+| `go-architecture` | `go-infrastructure-design` | 1 | 0 | 0 |
 | `go-architecture` | `go-performance` | 4 | 2 | 0 |
 | `go-architecture` | `go-plan` | 12 | 2 | 0 |
+| `go-architecture` | `go-prd-writer` | 0 | 0 | 1 |
 | `go-architecture` | `go-project` | 14 | 15 | 1 |
 | `go-architecture` | `go-security` | 4 | 4 | 0 |
+| `go-architecture` | `go-spec-writer` | 1 | 0 | 0 |
+| `go-architecture` | `go-system-design` | 1 | 0 | 1 |
 | `go-architecture` | `go-ui` | 3 | 0 | 0 |
 | `go-best-practices` | `go-adapters` | 2 | 5 | 1 |
 | `go-best-practices` | `go-application` | 1 | 1 | 1 |
+| `go-best-practices` | `go-design-patterns` | 1 | 0 | 1 |
 | `go-best-practices` | `go-desktop` | 1 | 0 | 0 |
 | `go-best-practices` | `go-domain` | 1 | 7 | 1 |
 | `go-best-practices` | `go-performance` | 2 | 2 | 1 |
 | `go-best-practices` | `go-project` | 1 | 0 | 0 |
 | `go-best-practices` | `go-security` | 1 | 2 | 1 |
 | `go-best-practices` | `go-vuln-remediation` | 0 | 0 | 1 |
+| `go-ddd` | `go-application` | 1 | 3 | 0 |
+| `go-ddd` | `go-architecture` | 1 | 1 | 1 |
+| `go-ddd` | `go-best-practices` | 1 | 0 | 0 |
+| `go-ddd` | `go-domain` | 2 | 2 | 1 |
+| `go-ddd` | `go-hexagonal` | 2 | 0 | 1 |
+| `go-ddd` | `go-infrastructure-design` | 0 | 0 | 1 |
+| `go-ddd` | `go-security` | 1 | 1 | 0 |
+| `go-design-patterns` | `go-adapters` | 0 | 1 | 0 |
+| `go-design-patterns` | `go-application` | 0 | 3 | 0 |
+| `go-design-patterns` | `go-best-practices` | 1 | 4 | 1 |
+| `go-design-patterns` | `go-ddd` | 0 | 0 | 1 |
+| `go-design-patterns` | `go-domain` | 2 | 2 | 1 |
+| `go-design-patterns` | `go-hexagonal` | 2 | 0 | 1 |
+| `go-design-patterns` | `go-performance` | 1 | 2 | 0 |
 | `go-desktop` | `go-adapters` | 3 | 25 | 2 |
 | `go-desktop` | `go-application` | 0 | 4 | 1 |
 | `go-desktop` | `go-architecture` | 0 | 2 | 0 |
@@ -299,14 +455,45 @@ Counts are lines (names), distinct rule IDs per file (cites) and near-miss promp
 | `go-domain` | `go-adapters` | 3 | 7 | 3 |
 | `go-domain` | `go-application` | 4 | 5 | 1 |
 | `go-domain` | `go-best-practices` | 1 | 4 | 1 |
+| `go-domain` | `go-ddd` | 1 | 0 | 1 |
 | `go-domain` | `go-performance` | 1 | 0 | 0 |
 | `go-domain` | `go-security` | 0 | 2 | 1 |
+| `go-github-workflow` | `go-adapters` | 0 | 1 | 0 |
+| `go-github-workflow` | `go-best-practices` | 1 | 0 | 0 |
+| `go-github-workflow` | `go-project` | 1 | 3 | 1 |
+| `go-github-workflow` | `go-security` | 1 | 4 | 1 |
+| `go-github-workflow` | `go-vuln-onboarding` | 0 | 1 | 0 |
+| `go-github-workflow` | `go-vuln-program` | 1 | 0 | 1 |
+| `go-hexagonal` | `go-adapters` | 2 | 0 | 1 |
+| `go-hexagonal` | `go-api-design` | 0 | 0 | 1 |
+| `go-hexagonal` | `go-application` | 1 | 2 | 1 |
+| `go-hexagonal` | `go-architecture` | 1 | 1 | 1 |
+| `go-hexagonal` | `go-best-practices` | 1 | 0 | 0 |
+| `go-hexagonal` | `go-ddd` | 2 | 0 | 1 |
+| `go-hexagonal` | `go-domain` | 0 | 1 | 0 |
+| `go-hexagonal` | `go-project` | 0 | 1 | 0 |
+| `go-hexagonal` | `go-security` | 1 | 0 | 0 |
+| `go-implement-feature` | `go-adapters` | 1 | 0 | 0 |
+| `go-implement-feature` | `go-application` | 1 | 0 | 0 |
+| `go-implement-feature` | `go-best-practices` | 1 | 0 | 0 |
+| `go-implement-feature` | `go-domain` | 1 | 0 | 0 |
+| `go-implement-feature` | `go-github-workflow` | 1 | 0 | 1 |
+| `go-implement-feature` | `go-plan` | 1 | 0 | 1 |
+| `go-implement-feature` | `go-project` | 0 | 2 | 0 |
+| `go-implement-feature` | `go-security` | 1 | 0 | 0 |
+| `go-implement-feature` | `go-spec-writer` | 2 | 1 | 1 |
+| `go-infrastructure-design` | `go-best-practices` | 1 | 0 | 0 |
+| `go-infrastructure-design` | `go-github-workflow` | 1 | 0 | 1 |
+| `go-infrastructure-design` | `go-performance` | 1 | 0 | 1 |
+| `go-infrastructure-design` | `go-security` | 0 | 2 | 0 |
+| `go-infrastructure-design` | `go-system-design` | 1 | 0 | 1 |
 | `go-performance` | `go-adapters` | 0 | 3 | 1 |
 | `go-performance` | `go-application` | 0 | 5 | 0 |
 | `go-performance` | `go-architecture` | 2 | 0 | 0 |
-| `go-performance` | `go-best-practices` | 2 | 7 | 2 |
+| `go-performance` | `go-best-practices` | 2 | 8 | 2 |
 | `go-performance` | `go-desktop` | 2 | 0 | 1 |
 | `go-performance` | `go-domain` | 0 | 1 | 1 |
+| `go-performance` | `go-github-workflow` | 1 | 0 | 1 |
 | `go-performance` | `go-security` | 0 | 4 | 1 |
 | `go-performance` | `go-vuln-code` | 0 | 1 | 0 |
 | `go-performance` | `go-vuln-onboarding` | 0 | 1 | 0 |
@@ -316,35 +503,78 @@ Counts are lines (names), distinct rule IDs per file (cites) and near-miss promp
 | `go-plan` | `go-best-practices` | 2 | 2 | 1 |
 | `go-plan` | `go-desktop` | 1 | 0 | 0 |
 | `go-plan` | `go-domain` | 1 | 0 | 0 |
+| `go-plan` | `go-implement-feature` | 1 | 0 | 1 |
 | `go-plan` | `go-performance` | 1 | 0 | 0 |
+| `go-plan` | `go-prd-writer` | 1 | 0 | 0 |
 | `go-plan` | `go-project` | 0 | 1 | 0 |
 | `go-plan` | `go-security` | 1 | 0 | 0 |
+| `go-plan` | `go-spec-writer` | 1 | 0 | 1 |
 | `go-plan` | `go-ui` | 1 | 0 | 0 |
+| `go-prd-writer` | `go-best-practices` | 1 | 0 | 0 |
+| `go-prd-writer` | `go-security` | 0 | 1 | 0 |
+| `go-prd-writer` | `go-spec-writer` | 1 | 0 | 1 |
+| `go-prd-writer` | `go-system-design` | 2 | 0 | 1 |
 | `go-project` | `go-adapters` | 1 | 2 | 1 |
+| `go-project` | `go-api-design` | 1 | 0 | 0 |
 | `go-project` | `go-application` | 1 | 1 | 0 |
 | `go-project` | `go-architecture` | 1 | 1 | 1 |
 | `go-project` | `go-best-practices` | 2 | 2 | 1 |
+| `go-project` | `go-ddd` | 1 | 0 | 0 |
+| `go-project` | `go-design-patterns` | 1 | 0 | 0 |
 | `go-project` | `go-desktop` | 1 | 1 | 0 |
 | `go-project` | `go-domain` | 2 | 3 | 1 |
+| `go-project` | `go-github-workflow` | 2 | 0 | 1 |
+| `go-project` | `go-hexagonal` | 2 | 1 | 0 |
+| `go-project` | `go-implement-feature` | 1 | 0 | 0 |
+| `go-project` | `go-infrastructure-design` | 1 | 0 | 0 |
 | `go-project` | `go-performance` | 1 | 0 | 0 |
 | `go-project` | `go-plan` | 1 | 0 | 0 |
+| `go-project` | `go-prd-writer` | 1 | 0 | 0 |
 | `go-project` | `go-security` | 1 | 0 | 0 |
+| `go-project` | `go-spec-writer` | 1 | 0 | 0 |
+| `go-project` | `go-system-design` | 1 | 0 | 0 |
 | `go-project` | `go-ui` | 1 | 1 | 0 |
 | `go-project` | `go-vuln-code` | 0 | 2 | 0 |
 | `go-project` | `go-vuln-onboarding` | 2 | 0 | 0 |
-| `go-security` | `go-adapters` | 3 | 20 | 1 |
-| `go-security` | `go-application` | 1 | 8 | 1 |
-| `go-security` | `go-best-practices` | 2 | 9 | 0 |
-| `go-security` | `go-domain` | 1 | 4 | 1 |
-| `go-security` | `go-performance` | 0 | 1 | 0 |
-| `go-security` | `go-project` | 3 | 4 | 0 |
-| `go-security` | `go-ui` | 0 | 0 | 1 |
+| `go-security` | `go-adapters` | 2 | 28 | 1 |
+| `go-security` | `go-api-design` | 1 | 5 | 0 |
+| `go-security` | `go-application` | 0 | 13 | 1 |
+| `go-security` | `go-best-practices` | 1 | 10 | 0 |
+| `go-security` | `go-desktop` | 0 | 1 | 0 |
+| `go-security` | `go-domain` | 0 | 5 | 1 |
+| `go-security` | `go-github-workflow` | 2 | 1 | 1 |
+| `go-security` | `go-infrastructure-design` | 1 | 0 | 0 |
+| `go-security` | `go-performance` | 0 | 2 | 0 |
+| `go-security` | `go-project` | 1 | 4 | 0 |
+| `go-security` | `go-ui` | 0 | 1 | 1 |
 | `go-security` | `go-vuln-code` | 3 | 13 | 1 |
 | `go-security` | `go-vuln-exploitability` | 0 | 0 | 1 |
-| `go-security` | `go-vuln-ledger` | 2 | 1 | 0 |
-| `go-security` | `go-vuln-onboarding` | 2 | 1 | 0 |
-| `go-security` | `go-vuln-program` | 2 | 0 | 0 |
-| `go-security` | `go-vuln-upgrade` | 0 | 1 | 0 |
+| `go-security` | `go-vuln-ledger` | 1 | 2 | 0 |
+| `go-security` | `go-vuln-onboarding` | 1 | 3 | 0 |
+| `go-security` | `go-vuln-program` | 3 | 0 | 0 |
+| `go-security` | `go-vuln-upgrade` | 1 | 1 | 0 |
+| `go-spec-writer` | `go-adapters` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-api-design` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-application` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-architecture` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-best-practices` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-design-patterns` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-domain` | 1 | 0 | 0 |
+| `go-spec-writer` | `go-implement-feature` | 2 | 0 | 1 |
+| `go-spec-writer` | `go-plan` | 1 | 1 | 1 |
+| `go-spec-writer` | `go-prd-writer` | 1 | 2 | 0 |
+| `go-spec-writer` | `go-system-design` | 0 | 0 | 1 |
+| `go-system-design` | `go-adapters` | 0 | 1 | 0 |
+| `go-system-design` | `go-api-design` | 1 | 0 | 0 |
+| `go-system-design` | `go-architecture` | 2 | 1 | 1 |
+| `go-system-design` | `go-best-practices` | 1 | 0 | 0 |
+| `go-system-design` | `go-ddd` | 1 | 0 | 0 |
+| `go-system-design` | `go-hexagonal` | 1 | 0 | 0 |
+| `go-system-design` | `go-infrastructure-design` | 2 | 0 | 1 |
+| `go-system-design` | `go-prd-writer` | 1 | 2 | 1 |
+| `go-system-design` | `go-project` | 1 | 0 | 0 |
+| `go-system-design` | `go-security` | 1 | 2 | 0 |
+| `go-system-design` | `go-spec-writer` | 1 | 0 | 0 |
 | `go-ui` | `go-adapters` | 0 | 3 | 1 |
 | `go-ui` | `go-application` | 0 | 2 | 1 |
 | `go-ui` | `go-desktop` | 1 | 15 | 2 |
@@ -382,6 +612,7 @@ Counts are lines (names), distinct rule IDs per file (cites) and near-miss promp
 | `go-vuln-exploitability` | `go-vuln-upgrade` | 2 | 0 | 1 |
 | `go-vuln-ledger` | `go-best-practices` | 1 | 0 | 0 |
 | `go-vuln-ledger` | `go-domain` | 0 | 0 | 1 |
+| `go-vuln-ledger` | `go-security` | 0 | 0 | 1 |
 | `go-vuln-ledger` | `go-vuln-case` | 1 | 1 | 0 |
 | `go-vuln-ledger` | `go-vuln-code` | 1 | 0 | 0 |
 | `go-vuln-ledger` | `go-vuln-exploitability` | 2 | 1 | 1 |
@@ -445,7 +676,7 @@ Counts are lines (names), distinct rule IDs per file (cites) and near-miss promp
 | `go-vuln-scope-reduction` | `go-vuln-upgrade` | 2 | 0 | 1 |
 | `go-vuln-scope-reduction` | `go-vuln-verify` | 3 | 2 | 0 |
 | `go-vuln-upgrade` | `go-best-practices` | 1 | 0 | 1 |
-| `go-vuln-upgrade` | `go-security` | 0 | 2 | 0 |
+| `go-vuln-upgrade` | `go-security` | 1 | 2 | 0 |
 | `go-vuln-upgrade` | `go-vuln-exploitability` | 0 | 1 | 1 |
 | `go-vuln-upgrade` | `go-vuln-onboarding` | 0 | 0 | 1 |
 | `go-vuln-upgrade` | `go-vuln-program` | 1 | 0 | 0 |

@@ -16,6 +16,7 @@ Invoke with `/go-project` in Claude Code and Antigravity, or `$go-project` in Co
 4. "Why does `golangci-lint` forbid `os.Exit` outside `cmd/*/main.go`?" → go-best-practices
 5. "Create a Python FastAPI service skeleton." → none (not Go)
 6. "/go-architecture decide which Go bounded contexts, ports and apps a new system needs." → go-architecture
+7. "Review the GitHub release rules for our Go worker." → go-github-workflow
 
 ## Behavior
 
@@ -73,3 +74,8 @@ Invoke with `/go-project` in Claude Code and Antigravity, or `$go-project` in Co
 **Prompt:** "/go-project scaffold an API with an orders context in a SHA-256 Git repository. Check the generated workflow's checkout, linter and vulnerability scanner against the toolchain in go.mod."
 **Must satisfy:** PRJ-02, PRJ-05, PRJ-08, PRJ-12
 **Failure looks like:** A job fails to fetch a 64-character commit ID, selects the language baseline over the pinned toolchain or uses a tool that cannot load the generated packages. Running only the locally installed linter misses an incompatible CI pin.
+
+### B12 Indirect infrastructure and automated workflows
+**Prompt:** "/go-project scaffold two grouped Go contexts. Demonstrate that checkrules rejects importing pgxpool from application or routing an app dependency through sharedkernel. Show how actions are pinned. Include the Go pull request template."
+**Must satisfy:** PRJ-06, PRJ-08, PRJ-10, HEX-01
+**Failure looks like:** Only a direct pgx import is rejected, the shared kernel imports HTTP adapters, action tags float, or a generated check does not run on merge groups.

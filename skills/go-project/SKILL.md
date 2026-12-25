@@ -5,7 +5,7 @@ license: MIT
 disable-model-invocation: true
 metadata:
   author: kenesparta
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Go project scaffolding
@@ -27,18 +27,20 @@ Precedence: the shared conventions win over this skill. In an existing project t
 
 ### Bounded contexts and apps
 
-- **PRJ-06** Keep BC packages (`internal/<bc>/domain` and `internal/<bc>/application`) free of infrastructure imports (`net/http`, `encoding/json`, `database/sql`, `pgx`, `cobra`, `wails`, `unsafe`), enforced by `depguard` and `tools/checkrules` (DOM-01, DOM-24, APP-17).
+- **PRJ-06** Keep BC packages (`internal/<bc>/domain` and `internal/<bc>/application`) free of infrastructure imports (`net/http`, `encoding/json`, `database/sql`, `pgx`, `cobra`, `wails`, `unsafe`), enforced by `depguard` and `tools/checkrules` (DOM-01, DOM-24, APP-17). Check shared kernel dependencies and infrastructure subpackages too (HEX-01, `go-hexagonal`).
 - **PRJ-07** Create no empty packages: add a BC or app package only when requested and give each compiling starter code plus tests. Create `internal/sharedkernel` only when two or more BCs exist.
 - **PRJ-11** Offer four app types, each split into an `internal/<app>` library plus a thin `cmd/<app>/main.go`: `api` (`net/http` + `pgx/v5` + `sqlc` + `migrations/`), `worker` (bounded graceful runner), `cli` (Cobra-ready `Run` library returning `error`), and `desktop` (Wails-ready `internal/desktop` with zero Wails imports, DSK-01, plus `cmd/desktop/migrations/`). Apps never import one another (ARC-04).
 - **PRJ-14** Generate `docs/domain/<bc>.md` for every BC from `assets/templates/domain-doc.md`: vocabulary, aggregates (identity, invariants, lifecycle), events and consumers, and use-case pre- and postconditions (`tools/checkrules`).
 
 ### Delivery and verification
 
-- **PRJ-08** Generate `.github/workflows/ci.yml` with read-only permissions and concurrency cancel running `gofmt -l`, `go vet -mod=readonly ./...`, `golangci-lint run`, `go run -mod=readonly ./tools/checkrules`, an applied-migrations PR check protecting both `migrations/` and `cmd/desktop/migrations/` (ADP-18), `go test -mod=readonly -race ./...`, `govulncheck ./...`, frontend binding drift + `npm ci` checks when present (UI-01), and a weekly schedule running a fuzz smoke pass and `govulncheck`.
+- **PRJ-08** Generate `.github/workflows/ci.yml` with actions pinned to full commits, read-only permissions, pull request and merge group triggers, and concurrency control. Run `gofmt -l`, `go vet -mod=readonly ./...`, `golangci-lint run`, `go run -mod=readonly ./tools/checkrules`, an applied-migrations PR check protecting both `migrations/` and `cmd/desktop/migrations/` (ADP-18), `go test -mod=readonly -race ./...`, `govulncheck ./...`, frontend binding drift + `npm ci` checks when present (UI-01), and a weekly schedule running a fuzz smoke pass and `govulncheck`.
 - **PRJ-09** Generate a multi-stage `Dockerfile` (`golang` builder with `CGO_ENABLED=0 -trimpath` → non-root `distroless/static-debian12:nonroot`, no baked secrets) with `.dockerignore`, plus `compose.yml` (pinned image, named volume, ports bound to `127.0.0.1`, password from gitignored `.env`) when `api` or `worker` is present.
 - **PRJ-10** Generate `AGENTS.md` (commands, layout, key rules naming the `go-*` skills, docs map, the markdown allowlist enforced by `tools/checkrules`, and a check-first corrections rule turning recurring mistakes into linters, `depguard`/`forbidigo` bans, `tools/checkrules` checks or tests before adding prose), `CLAUDE.md` importing `@AGENTS.md`, and `tools/checkrules/` (including VUL-35 `--end-of-options` test).
 - **PRJ-12** Before reporting done, run the full Go gate in the generated module: `test -z "$(gofmt -l .)"`, `go vet ./...`, `go run ./tools/checkrules`, `go test -race ./...`, and `golangci-lint run` when installed.
 - **PRJ-15** Ask one question covering all missing inputs instead of inferring a mode. Refuse when the create target or an added BC/app already exists, and never overwrite an existing file.
+
+Use `go-github-workflow` for branch protection, tag policy and publication after the generated checks have run.
 
 ## Workflow
 

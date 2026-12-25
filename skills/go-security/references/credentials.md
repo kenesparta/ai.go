@@ -99,6 +99,8 @@ Prefer a short-lived, single-use reset link over emailing a password whenever th
 - Perform the same Argon2id work for unknown users by verifying against a startup-generated dummy hash when `hash.IsZero()`, comparing derived keys with `crypto/subtle.ConstantTimeCompare`.
 - Propagate hasher errors as 500 (`ErrUserInfrastructure`), never as invalid credentials.
 - Rate-limit per client IP and per account before hashing with a hard cap on active keys that refuses new keys at capacity without evicting live counters (429 with `Retry-After`; PRF-08).
+- Charge each attempt separately, including each item in a batch. Resolve client IP from trusted infrastructure only. Require the same authentication factors across clients and older endpoints.
+- A recovery request returns the same generic acknowledgment and does comparable work for registered and unknown accounts. Keep delivery off the response path, bound the queue and apply the same attempt limits before scheduling work.
 
 **Bad**: fast return on unknown user and swallowing hasher errors.
 

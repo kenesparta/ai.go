@@ -15,6 +15,21 @@ end
 
 workflow = YAML.safe_load(File.read(ARGV.fetch(0)))
 runner = YAML.safe_load(File.read(File.expand_path('../.github/workflows/ci.yml', __dir__)))
+# YAML 1.1 reads an unquoted 'on' key as true.
+events = workflow['on'] || workflow.fetch(true)
+%w[pull_request merge_group].each do |event|
+  abort("run required checks on #{event}") unless events.key?(event)
+end
+[runner, workflow].each do |doc|
+  doc.fetch('jobs').each_value do |job|
+    job.fetch('steps').each do |step|
+      uses = step['uses']
+      next unless uses && !uses.start_with?('./')
+
+      abort("pin #{uses} by full commit") unless /@[0-9a-f]{40}\z/.match?(uses)
+    end
+  end
+end
 tested = runner.fetch('jobs').fetch('scaffold').fetch('steps')
 %w[check weekly].each do |job|
   steps = workflow.fetch('jobs').fetch(job).fetch('steps')

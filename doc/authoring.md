@@ -2,7 +2,7 @@
 
 How every skill in this repository is written, so all of them stay minimal, consistent and loadable by **Claude Code, Codex, Gemini CLI and Antigravity CLI**. Technical content follows [conventions.md](conventions.md); rule ownership follows [rule-map.md](rule-map.md); how skills connect follows [graph-eng/intro.md](graph-eng/intro.md).
 
-**Family.** All twenty-three skills in this repo are Go skills (`go-*`) and follow this whole standard. The twelve `go-vuln-*` skills share one rule prefix, `VUL-`, and the rule map's Home column names the skill that defines each rule.
+**Family.** All thirty-three skills in this repo are Go skills (`go-*`) and follow this whole standard. The twelve `go-vuln-*` skills share one rule prefix, `VUL-`, and the rule map's Home column names the skill that defines each rule.
 
 Contents:
 
@@ -114,7 +114,7 @@ A reference file over 100 lines starts with a table of contents in its first 40 
 
 - **Every rule serves a goal** in [conventions §0](conventions.md#0-goals) and pulls its weight. A rule that a baseline linter (conventions §9) checks names the linter, and a rule that needs no Bad/Good example has no reference section.
 - **One concept per rule**, phrased as an imperative a reviewer can check ("Scope every update by id, owner and expected revision").
-- **Stable IDs**: `BP-`, `DOM-`, `APP-`, `ADP-`, `SEC-`, `PRJ-`, `PLN-`, `PRF-` (`go-performance`), `DSK-` (`go-desktop`), `UI-` (`go-ui`), `ARC-` (`go-architecture`), `VUL-` (the `go-vuln-*` family, one prefix for twelve skills) plus a two-digit number. Never renumber. A retired ID stays listed in [rule-map.md](rule-map.md) §8 and is never reused.
+- **Stable IDs**: `BP-`, `DOM-`, `APP-`, `ADP-`, `SEC-`, `PRJ-`, `PLN-`, `PRF-` (`go-performance`), `DSK-` (`go-desktop`), `UI-` (`go-ui`), `ARC-`, `API-`, `DDD-`, `HEX-`, `PAT-`, `REQ-`, `SYS-`, `INF-`, `SPC-`, `IMP-`, `GIT-`, `VUL-` (the `go-vuln-*` family, one prefix for twelve skills) plus a two-digit number. Register each prefix in [skill-prefixes.tsv](../scripts/skill-prefixes.tsv) for validation and graph generation. Never renumber. A retired ID stays listed in [rule-map.md](rule-map.md) §8 and is never reused.
 - **One home per rule.** A rule lives in the skill where the code it governs is written. `go-security` owns security-specific components and a review checklist that cites other skills' IDs instead of restating them.
 - **Defaults, not menus.** Give one way. When an alternative is legitimate, write "only when `<condition>`".
 - **Sources stay in the rule map.** Where a rule comes from goes in `rule-map.md`'s Source column, never in the skill.
@@ -153,10 +153,10 @@ Every example in every skill uses the same names, so an agent never has to trans
 - Fakes (`internal/accounts/application/fakes`): `InMemoryUserRepository`, `FakePasswordHasher`
 
 **`internal/api`** app package (`model/internal/api`: adapter, HTTP, security and performance examples)
-- HTTP (`httpapi`): `APIError`, `Problem`, `FieldError`, `WriteProblem`, `DecodeJSON`, `PlaceOrderRequest`, `OrderResponse`, `OrderSummaryResponse`, `ListOrdersParams`, `PageResponse[T]`, `BodyLimit`, `NewRouter`
-- Runtime: `Config`, `Build(ctx, cfg)`, `Run(ctx, ln, handler)`
+- HTTP (`httpapi`): `APIError`, `Problem`, `FieldError`, `WriteProblem`, `DecodeJSON`, `PlaceOrderRequest`, `OrderResponse`, `OrderSummaryResponse`, `ListOrdersParams`, `PageResponse[T]`, `BodyLimit`, `Dependencies`, `CreatedResponse`, `NewRouter`, test-only `headerAuth`
+- Runtime: `Config`, `Build(cfg, deps)`, `Run(ctx, ln, app)`
 - Auth (`auth`): `Authenticate`, `Require(Permission, ..)`, `Permission`, `TokenKeys`, `IssuedToken` (redacting), `Argon2Hasher`, `LoginLimiter`, `RevokedTokens`, `StartSession`, `ConfiguredOrigin`, `FinishCallback`
-- Persistence (`pgstore`): `OrderRow`, `PgOrderRepository`, `PgOrderQueries`, `PgCatalog`, `PgUserRepository`, `PgRevokedTokens`, `OutboxMessage`, `AppendOutbox`, `ClaimBatch`, `RecordFailure`, `RelayBatch`
+- Persistence (`pgstore` design examples in `go-adapters`, outside the executable model): `OrderRow`, `PgOrderRepository`, `PgOrderQueries`, `PgCatalog`, `PgUserRepository`, `PgRevokedTokens`, `OutboxMessage`, `AppendOutbox`, `ClaimBatch`, `RecordFailure`, `RelayBatch`
 - Vulnerability classes (`go-vuln-code`): `outbound.NewSafeClient`, `outbound.ValidateTarget`, `outbound.IsPublicAddr` (carrier tracking webhook over HTTPS, allowlisted host, `net.Dialer.Control` public-unicast check); `manifest.CarrierKeyMatches` (`crypto/subtle.ConstantTimeCompare`)
 - Performance (`go-performance`): `export.ExportCSV`, `export.WriteCSVRow`, `export.CSVHeader`; `manifest.ReadManifest`, `manifest.OrdersToShip`, `manifest.MaxIDs`; `cache.CachedOrderQueries`, `cache.MaxViews`, `cache.ViewTTL`; benchmarks and `testing.AllocsPerRun` tests; struct size tests on `OrderSummary` and `Money`
 
@@ -193,6 +193,7 @@ Before merging a skill change, run the following checks:
 3. `scripts/test-go-examples.sh` compiles and tests Go skill snippets against `model/`, and `node --test scripts/test-ui-examples.mjs` checks TypeScript client examples against generated bindings.
 4. `skills/go-project/scripts/test-scaffold.sh` scaffolds sample Go modules and runs `gofmt`, `go vet`, `go run ./tools/checkrules` and `go test -race ./...` on them.
 5. `skills/go-vuln-ledger/scripts/test-check-ledger.sh` verifies pass and failure cases of the ledger and ignore validator.
+6. Run `go vet` and `go test -race` on each standalone set of Go files, `skills/go-prd-writer/scripts/*.go` and `skills/go-github-workflow/scripts/*.go`.
 
 **Evals**: one file per skill, `evals/<skill>.md`, outside the skill so it's never loaded into context:
 - **≥ 3 trigger prompts** that should load the skill.

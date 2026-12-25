@@ -35,6 +35,8 @@ payload, _ := json.Marshal(order.TakeEvents())
 _ = uc.broker.Publish(ctx, "order.placed", payload)
 ```
 
+Force an outbox insert failure after a successful conditional update in a Postgres test. Roll back before returning an infrastructure error. From another connection verify the old status and revision and zero new outbox rows. A lost commit acknowledgment is a separate unknown outcome to reconcile before repeating an effect (API-10).
+
 **Good**: `AppendOutbox` requires `pgx.Tx` and runs before `tx.Commit(ctx)`.
 
 ```go

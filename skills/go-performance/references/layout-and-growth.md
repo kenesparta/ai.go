@@ -67,61 +67,24 @@ type LooseCache struct {
 }
 ```
 
-**Good**: bounded, owner-scoped, coalesced and read-start fresh (`internal/api/cache/cache.go`).
+**Good** — The query decorator in `internal/api/cache/cache.go` keys entries and coalesced reads by owner and order ID. The first caller retains the source result. Keep a private snapshot for the cache and in-flight readers. Copy that snapshot on every hit and after each waiter receives the completion signal (BP-17).
 
 ```go
-type cacheKey struct {
-	owner sharedkernel.UserID
-	id    domain.OrderID
-}
-
-func (c *CachedOrderQueries) FindView(ctx context.Context, id domain.OrderID, owner sharedkernel.UserID) (*application.OrderView, error) {
-	key := cacheKey{owner: owner, id: id}
-	now := c.now()
-
-	c.mu.Lock()
-	if entry, ok := c.entries[key]; ok && now.Before(entry.expiresAt) {
-		c.mu.Unlock()
-		return entry.view, nil
+func cloneView(view *application.OrderView) *application.OrderView {
+	if view == nil {
+		return nil
 	}
-	if call, ok := c.calls[key]; ok {
-		c.mu.Unlock()
-		select {
-		case <-call.done:
-			return call.view, call.err
-		case <-ctx.Done():
-			return nil, domain.NewOrderInfraError(ctx.Err())
-		}
+	result := *view
+	result.Lines = slices.Clone(view.Lines)
+	if view.ShippedAt != nil {
+		at := *view.ShippedAt
+		result.ShippedAt = &at
 	}
-	call := &inflight{done: make(chan struct{})}
-	c.calls[key] = call
-	c.mu.Unlock()
-
-	readStart := c.now()
-	view, err := c.inner.FindView(ctx, id, owner)
-
-	c.mu.Lock()
-	call.view, call.err = view, err
-	close(call.done)
-	delete(c.calls, key)
-	if err == nil && view != nil {
-		expiresAt := readStart.Add(c.ttl)
-		if c.now().Before(expiresAt) {
-			if _, exists := c.entries[key]; !exists {
-				for len(c.entries) >= c.maxSize && len(c.order) > 0 {
-					evict := c.order[0]
-					c.order = c.order[1:]
-					delete(c.entries, evict)
-				}
-				c.order = append(c.order, key)
-			}
-			c.entries[key] = cacheEntry{view: view, expiresAt: expiresAt}
-		}
-	}
-	c.mu.Unlock()
-	return view, err
+	return &result
 }
 ```
+
+For the coalesced path, hold the first load behind a channel and let multiple readers join it using `testing/synctest`. Release the load, mutate each returned view and repeat the read. Assert the original values and one underlying call. Also exercise a different owner and cancellation while waiting. Set expiry from just before the load and skip insertion when the read completed after expiry.
 
 For larger production caches needing LRU/S3-FIFO eviction or weighted byte budgets, pair a bounded library cache (`hashicorp/golang-lru/v2` or `maypok86/otter`) with `singleflight.Group` keyed by `owner + ":" + id.String()`. Never serve write paths from a cache: conditional updates (APP-04, APP-05) require the live row.
 
@@ -218,7 +181,7 @@ func OrdersToShip(manifestIDs []domain.OrderID, shipped map[domain.OrderID]struc
 In Go, GC mark cost scales with the number of live **pointers** scanned, not just live bytes (`go.dev/doc/gc-guide`). Reduce long-lived heap and GC scan cost in order, measuring after each step (PRF-03):
 
 1. **Flat value structs over pointer-heavy slices**: `[]CatalogEntry` holds one backing allocation instead of N+1 allocations for `[]*CatalogEntry`. Replacing `*Money` with value `Money` (or an explicit `HasDiscount bool` + value field when appropriate) removes pointer edges the GC must trace; pointer-free structs live in `noscan` spans.
-2. **Trim excess slice capacity once loading ends**: `entries = slices.Clip(entries)` releases unused doubling capacity after building a long-lived slice.
+2. **Trim excess slice capacity once loading ends**: `slices.Clip` restricts capacity while retaining the backing array. If excess storage dominates the live heap, copy the kept values once and remove all aliases to the old array. Account for peak memory during the copy.
 3. **Pool transient buffers with `sync.Pool` only after an `allocs` profile**: reset before `Put` and **drop oversized buffers** (`if buf.Cap() <= maxPooledCap`) so a single spike does not pin megabytes per P in the pool.
 4. **Intern repeated immutable strings with `unique.Make`** only when a heap profile proves millions of duplicate long-lived strings dominate `inuse_space`.
 
@@ -237,7 +200,7 @@ func putBuf(p *sync.Pool, b *bytes.Buffer) {
 }
 ```
 
-**Good**: flat value slice clipped after load, and a size-capped `sync.Pool` return guard.
+**Good**: flat value slice copied after a measured over-allocation, and a size-capped `sync.Pool` return guard.
 
 ```go
 type CatalogEntry struct {
@@ -247,7 +210,9 @@ type CatalogEntry struct {
 }
 
 func finalizeCatalog(entries []CatalogEntry) []CatalogEntry {
-	return slices.Clip(entries) // drops spare doubling capacity once loading finishes
+	out := make([]CatalogEntry, len(entries))
+	copy(out, entries)
+	return out
 }
 
 const maxPooledBytes = 64 << 10
@@ -280,6 +245,6 @@ Guiding rules from `go.dev/doc/gc-guide`:
 
 - Asserting `reflect.TypeOf(T{}).Size() == N` instead of `<= N`, breaking builds if a future Go release shrinks a type (PRF-04).
 - Keying `CachedOrderQueries` by `OrderID` alone without `owner`, leaking one customer's order to another (PRF-08, APP-06).
-- Calling `slices.Clip` inside a loading loop instead of once after loading finishes (PRF-11).
+- Relying on `slices.Clip` to release retained backing storage (PRF-11).
 - Popping from a slice queue with `q = q[1:]` without zeroing `q[0]`, keeping popped pointer targets alive until the whole backing array is replaced (PRF-10).
 - Tuning `GOGC=200` or `GOMEMLIMIT` to "fix" an OOM caused by an unbounded map or leaked goroutines, which only delays the crash (PRF-12).

@@ -1,6 +1,6 @@
 # Inputs and proposal
 
-What the blueprint takes from a PRD, a system design and an existing Go module, which decisions it leaves outside Go architecture, and how the blueprint is proposed before anything is written. Every example blueprints `shop` from `docs/Spec-0001—Shop.md` and `docs/Design-0001—Shop.md`.
+What the blueprint takes from a PRD, a system design and an existing Go module, which decisions it leaves outside Go architecture, and how the blueprint is proposed before anything is written. Every example blueprints `shop` from `docs/plans/Spec-0001—Shop.md` and `docs/plans/Design-0001—Shop.md`.
 
 Contents:
 
@@ -43,7 +43,7 @@ Modules: ordering, accounts.
 **Good**: every module, FR and NFR mapped, and the design's decisions cited.
 
 ```text
-Inputs: docs/Spec-0001—Shop.md (7 FRs, 2 NFRs), docs/Design-0001—Shop.md
+Inputs: docs/plans/Spec-0001—Shop.md (7 FRs, 2 NFRs), docs/plans/Design-0001—Shop.md
 Design module → context: Ordering → orders · Customer accounts → accounts ·
                          Catalog → read through orders' Catalog port (BD-0004)
 FR → context:            FR-0001..FR-0004, FR-0007 → orders · FR-0005, FR-0006 → accounts
@@ -94,7 +94,7 @@ many contexts? …) … Writing docs/architecture.md now.
 **Good**: one compact proposal with recommendations, then a question.
 
 ```text
-Blueprint for shop (inputs: docs/Spec-0001—Shop.md, docs/Design-0001—Shop.md)
+Blueprint for shop (inputs: docs/plans/Spec-0001—Shop.md, docs/plans/Design-0001—Shop.md)
 Apps: api (cmd/api + internal/api, FR-0001..0006), worker (cmd/worker + internal/worker, FR-0007)
 Contexts: orders (Order), accounts (User), inventory (StockItem), flat internal/<bc>
 Graph: apps → contexts → internal/sharedkernel; orders' Catalog port in internal/api;

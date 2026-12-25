@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -38,19 +39,15 @@ var (
 		"utils": true, "util": true, "helpers": true, "helper": true,
 		"common": true, "types": true, "misc": true, "models": true,
 	}
-	forbiddenMarkerRe  = regexp.MustCompile(`\b(TODO|FIXME|HACK|XXX|WORKAROUND|NOCOMMIT)\b`)
-	bareNolintRe       = regexp.MustCompile(`^//nolint(\s*$|\s*//)`)
-	rawTsQueryRe       = regexp.MustCompile(`(?i)\bto_tsquery\s*\(`)
-	bareTimestampRe    = regexp.MustCompile(`(?i)\btimestamp(\s+without\s+time\s+zone)?\b`)
-	secretHeaderRe     = regexp.MustCompile(`-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----`)
-	tokenPrefixRe      = regexp.MustCompile(`\b(ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9]{16,})\b`)
-	disallowedBCImport = map[string]bool{
-		"net/http": true, "encoding/json": true, "database/sql": true, "os": true, "unsafe": true,
-		"github.com/jackc/pgx/v5": true, "github.com/spf13/cobra": true, "github.com/wailsapp/wails": true,
-	}
-	disallowedAppImport = map[string]bool{
-		"net/http": true, "encoding/json": true, "database/sql": true, "log/slog": true, "unsafe": true,
-		"github.com/jackc/pgx/v5": true, "github.com/spf13/cobra": true, "github.com/wailsapp/wails": true,
+	forbiddenMarkerRe = regexp.MustCompile(`\b(TODO|FIXME|HACK|XXX|WORKAROUND|NOCOMMIT)\b`)
+	bareNolintRe      = regexp.MustCompile(`^//nolint(\s*$|\s*//)`)
+	rawTsQueryRe      = regexp.MustCompile(`(?i)\bto_tsquery\s*\(`)
+	bareTimestampRe   = regexp.MustCompile(`(?i)\btimestamp(\s+without\s+time\s+zone)?\b`)
+	secretHeaderRe    = regexp.MustCompile(`-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----`)
+	tokenPrefixRe     = regexp.MustCompile(`\b(ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9]{16,})\b`)
+	infrastructure    = []string{
+		"net/http", "encoding/json", "database/sql", "os", "golang.org/x/crypto",
+		"github.com/jackc/pgx", "github.com/spf13/cobra", "github.com/wailsapp/wails",
 	}
 )
 
@@ -139,8 +136,8 @@ func checkLayoutAndDocs(root string) []Finding {
 		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
-		if rel == "." || strings.HasPrefix(rel, ".git") || strings.Contains(rel, "node_modules") {
-			if d.IsDir() && (strings.HasPrefix(rel, ".git") || strings.Contains(rel, "node_modules")) {
+		if rel == "." || rel == ".git" || strings.Contains(rel, "node_modules") {
+			if d.IsDir() && (rel == ".git" || strings.Contains(rel, "node_modules")) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -227,7 +224,7 @@ func treeHasGoFile(dir string) bool {
 
 func allowedMarkdown(rel string) bool {
 	switch rel {
-	case "README.md", "AGENTS.md", "CLAUDE.md", "CHANGELOG.md", "docs/architecture.md", "docs/security/policy.md":
+	case "README.md", "AGENTS.md", "CLAUDE.md", "CHANGELOG.md", ".github/pull_request_template.md", "docs/architecture.md", "docs/security/policy.md":
 		return true
 	}
 	for _, prefix := range []string{
@@ -399,49 +396,81 @@ func scanComments(rel string, src []byte) []Finding {
 	return findings
 }
 
+// under matches a package and its descendants, never a sibling with the same prefix.
+func under(pkg, root string) bool {
+	return pkg == root || strings.HasPrefix(pkg, root+"/")
+}
+
+// coreImport checks the first edge out of a core package. Local intermediaries
+// outside the owning context would otherwise hide imports of concrete adapters.
+func coreImport(rel, pkg, module string) (rule, fix string) {
+	kernel := under(rel, "internal/sharedkernel")
+	bc := bcKeyOfPath(rel)
+	if !kernel && (bc == "" || appOfPath(rel) != "") {
+		return "", ""
+	}
+	base := "internal/" + bc
+	app := under(rel, base+"/application")
+	if app && under(pkg, "log/slog") {
+		return "PRJ-06", "log at the app boundary"
+	}
+	for _, root := range infrastructure {
+		if under(pkg, root) {
+			if app {
+				return "PRJ-06", "move " + pkg + " behind a consumer-owned application port"
+			}
+			return "DOM-01", "move " + pkg + " into an app adapter"
+		}
+	}
+	if !under(pkg, module) {
+		return "", ""
+	}
+	local := strings.TrimPrefix(pkg, module+"/")
+	if under(local, "internal/sharedkernel") {
+		return "", ""
+	}
+	if kernel {
+		return "HEX-01", "keep sharedkernel independent of " + pkg + "; translate in the app"
+	}
+	if under(local, base+"/domain") || (app && under(local, base+"/application")) {
+		return "", ""
+	}
+	if appOfPath(local) != "" {
+		return "DOM-01", "inject an application port instead of importing " + pkg
+	}
+	if other := bcKeyOfPath(local); other != "" && other != bc {
+		return "DOM-24", "reach " + other + " through a caller-owned port (APP-17)"
+	}
+	if under(local, base+"/application") {
+		return "DOM-01", "keep the domain independent of application"
+	}
+	return "HEX-01", "move the dependency on " + pkg + " to an app adapter or an allowed core package"
+}
+
 func checkImports(fset *token.FileSet, file *ast.File, rel, modPath string) []Finding {
 	var findings []Finding
-	inDomain := strings.Contains(rel, "/domain/") || strings.HasPrefix(rel, "internal/sharedkernel/")
-	inApp := strings.Contains(rel, "/application/")
-	inDesktop := strings.HasPrefix(rel, "internal/desktop/")
-	bcKey := bcKeyOfPath(rel)
 	appName := appOfPath(rel)
-
 	for _, imp := range file.Imports {
-		pkgPath := strings.Trim(imp.Path.Value, `"`)
+		pkgPath, err := strconv.Unquote(imp.Path.Value)
 		line := fset.Position(imp.Pos()).Line
+		if err != nil {
+			findings = append(findings, Finding{Rule: "PRJ-06", Path: rel, Line: line, Msg: "fix invalid Go import literal"})
+			continue
+		}
 		if imp.Name != nil && imp.Name.Name == "." {
 			findings = append(findings, Finding{Rule: "BP-32", Path: rel, Line: line, Msg: "do not use dot imports"})
 		}
 		if pkgPath == "unsafe" {
 			findings = append(findings, Finding{Rule: "VUL-40", Path: rel, Line: line, Msg: "unsafe import is forbidden by default; use a safe API"})
 		}
-		if inDesktop && strings.Contains(pkgPath, "wailsapp/wails") {
+		if appName == "desktop" && under(pkgPath, "github.com/wailsapp/wails") {
 			findings = append(findings, Finding{Rule: "DSK-01", Path: rel, Line: line, Msg: "keep Wails runtime imports in cmd/desktop/, not internal/desktop/"})
 		}
-		if inDomain {
-			if disallowedBCImport[pkgPath] {
-				findings = append(findings, Finding{Rule: "DOM-01", Path: rel, Line: line, Msg: fmt.Sprintf("domain must not import %s", pkgPath)})
-			}
-			if bcKey != "" && strings.HasPrefix(pkgPath, modPath+"/internal/") && strings.Contains(pkgPath, "/application") {
-				findings = append(findings, Finding{Rule: "DOM-01", Path: rel, Line: line, Msg: "domain must not import application"})
-			}
-		}
-		if inApp && disallowedAppImport[pkgPath] {
-			findings = append(findings, Finding{Rule: "PRJ-06", Path: rel, Line: line, Msg: fmt.Sprintf("application must not import infrastructure package %s", pkgPath)})
-		}
-		if bcKey != "" && (inDomain || inApp) && strings.HasPrefix(pkgPath, modPath+"/internal/") {
-			targetBC := bcKeyOfImport(pkgPath, modPath)
-			if targetBC != "" && targetBC != bcKey {
-				findings = append(findings, Finding{Rule: "DOM-24", Path: rel, Line: line, Msg: fmt.Sprintf("BC %s must not import BC %s; define a port instead (APP-17)", bcKey, targetBC)})
-			}
-			targetApp := appOfImport(pkgPath, modPath)
-			if targetApp != "" {
-				findings = append(findings, Finding{Rule: "DOM-01", Path: rel, Line: line, Msg: fmt.Sprintf("BC %s must not import app %s", bcKey, targetApp)})
-			}
+		if rule, fix := coreImport(rel, pkgPath, modPath); rule != "" {
+			findings = append(findings, Finding{Rule: rule, Path: rel, Line: line, Msg: fix})
 		}
 		if appName != "" && strings.HasPrefix(pkgPath, modPath+"/internal/") {
-			targetApp := appOfImport(pkgPath, modPath)
+			targetApp := appOfPath(strings.TrimPrefix(pkgPath, modPath+"/"))
 			if targetApp != "" && targetApp != appName {
 				findings = append(findings, Finding{Rule: "ARC-04", Path: rel, Line: line, Msg: fmt.Sprintf("app %s must not import app %s", appName, targetApp)})
 			}
@@ -718,11 +747,6 @@ func bcKeyOfPath(rel string) string {
 	return ""
 }
 
-func bcKeyOfImport(pkgPath, modPath string) string {
-	rest := strings.TrimPrefix(pkgPath, modPath+"/")
-	return bcKeyOfPath(rest + "/x.go")
-}
-
 func appOfPath(rel string) string {
 	parts := strings.Split(rel, "/")
 	if len(parts) >= 2 && parts[0] == "internal" {
@@ -732,9 +756,4 @@ func appOfPath(rel string) string {
 		}
 	}
 	return ""
-}
-
-func appOfImport(pkgPath, modPath string) string {
-	rest := strings.TrimPrefix(pkgPath, modPath+"/")
-	return appOfPath(rest + "/x.go")
 }

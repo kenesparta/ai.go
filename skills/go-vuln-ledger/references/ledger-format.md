@@ -72,6 +72,8 @@ GO-2025-3503	CVE-2025-22869,GHSA-hcg3-q754-cr77	golang.org/x/crypto	v0.34.0	go.m
 
 For code and secret findings, put a stable, non-sensitive occurrence ID in `advisory` (`gosec:G304#hit-01`, `gosec:G304#hit-02`). Two hits of the same rule in one `.go` file stay distinct, and never use the bare rule name as their shared alias.
 
+Two outbound callbacks in `internal/api/outbound/client.go` can share `A01:2025 API7:2023` in their notes. Give each callback its own occurrence ID. If both labels describe one callback, retain both in that row's `note`. The checker rejects complete versioned OWASP Web, API and ASVS labels and CI/CD risk IDs in `advisory` and `aliases`.
+
 ## VUL-06 A closed status set, each with its fields
 
 Free-form statuses (`wontfix`, `mitigated`, `ignored`) break automation and hide missing evidence. Every status carries its required fields.

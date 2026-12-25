@@ -20,6 +20,7 @@
 6. "Explain how Rust's `Result` and `?` operator propagate errors." → none (not Go)
 7. "Profile peak heap allocations and GC CPU overhead in our Go CSV export worker with `pprof`." → go-performance
 8. "Upgrade a vulnerable Go dependency reported by `govulncheck` and update the security ledger." → go-vuln-remediation
+9. "Compare Strategy and State for our Go pricing module." → go-design-patterns
 
 ## Behavior
 
